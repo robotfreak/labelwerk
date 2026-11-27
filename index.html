@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<title>Labelwerk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* Layout: workbench — form column on the left, a label sitting on its backing strip on the right */
+:root {
+  --bg: #eceeec;
+  --panel: #ffffff;
+  --ink: #1a1e1c;
+  --muted: #5b6560;
+  --line: #d3d9d5;
+  --field: #f6f7f6;
+  --accent: #1d6b5a;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcebe6;
+  --liner: #cfd5d1;
+  --liner-edge: #b9c1bc;
+  --warn: #9a5b00;
+  --warn-bg: #fff3dc;
+  --f-ui: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-narrow: "Archivo Narrow", "Arial Narrow", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131715; --panel: #1b201e; --ink: #e5eae7; --muted: #94a09a; --line: #2e3532;
+    --field: #232927; --accent: #4fbf9f; --accent-ink: #0a1411; --accent-soft: #1d332c;
+    --liner: #2a312e; --liner-edge: #38413d; --warn: #f0b75a; --warn-bg: #33270f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131715; --panel: #1b201e; --ink: #e5eae7; --muted: #94a09a; --line: #2e3532;
+  --field: #232927; --accent: #4fbf9f; --accent-ink: #0a1411; --accent-soft: #1d332c;
+  --liner: #2a312e; --liner-edge: #38413d; --warn: #f0b75a; --warn-bg: #33270f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+header.top h1 { font-family: var(--f-narrow); font-weight: 700; font-size: 28px; letter-spacing: -0.01em; margin: 0; }
+header.top h1 span { color: var(--accent); }
+header.top p { margin: 0; color: var(--muted); font-size: 13px; }
+.grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.controls { display: flex; flex-direction: column; }
+.section { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); }
+.section:first-child { border-top: 0; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: var(--field); padding: 4px; border-radius: 8px; }
+.tabs button { font: 600 12.5px var(--f-ui); border: 0; background: transparent; color: var(--muted); padding: 8px 2px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.tabs button:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f label, .f .lbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+.f .hint { font-size: 11.5px; color: var(--muted); }
+input[type="text"], input[type="number"], input[type="date"], select, textarea {
+  font: 500 14px var(--f-ui); color: var(--ink); background: var(--field); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 64px; line-height: 1.35; }
+input.mono { font-family: var(--f-mono); font-size: 13px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.colorpick { display: flex; gap: 8px; align-items: center; }
+.colorpick input[type="color"] { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: 600 13.5px var(--f-ui); border-radius: 7px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.linkbtn { border: 0; background: none; color: var(--accent); font: 600 12.5px var(--f-ui); cursor: pointer; padding: 0; }
+
+.stage { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 820px) { .stage { position: static; } }
+.bench { padding: 28px 0 22px; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.roll { position: relative; width: 100%; display: flex; justify-content: center; padding: 18px 0; }
+.roll::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+  height: var(--liner-h, 60%); background: var(--liner); border-top: 1px solid var(--liner-edge); border-bottom: 1px solid var(--liner-edge); }
+.labelbox { position: relative; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 6px; }
+.dim { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.dim.w { grid-column: 1; grid-row: 1; text-align: center; border-bottom: 1px solid var(--muted); padding-bottom: 2px; }
+.dim.h { grid-column: 2; grid-row: 2; writing-mode: vertical-rl; text-align: center; border-left: 1px solid var(--muted); padding-left: 2px; }
+#preview { grid-column: 1; grid-row: 2; display: block; image-rendering: pixelated; background: #fff; border-radius: 6px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 6px 18px rgb(0 0 0 / 0.18); max-width: 100%; height: auto; }
+.meta { font: 500 12px var(--f-mono); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; padding: 0 16px; }
+.warns { display: flex; flex-direction: column; gap: 6px; padding: 0 16px; width: 100%; }
+.warn { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+.actions { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.howto { padding: 16px; font-size: 13px; color: var(--muted); }
+.howto h3 { font-size: 13px; color: var(--ink); margin: 0 0 6px; }
+.howto ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px;
+  max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); z-index: 20; }
+.series { background: var(--accent-soft); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.series .row3 { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.drop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1.5px dashed var(--line); border-radius: 8px; padding: 10px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop .hint, #ctEmpty { font-size: 12px; color: var(--muted); }
+.ctlist { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+.ctrow { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: 1px solid var(--line); }
+.ctrow:first-child { border-top: 0; }
+.ctrow.active { background: var(--accent-soft); }
+.ctrow input { width: 16px; height: 16px; accent-color: var(--accent); flex: none; margin: 0; }
+.ctpick { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 8px 0; cursor: pointer; color: var(--ink); font: inherit; display: flex; flex-direction: column; gap: 1px; }
+.ctname { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ctname strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctpick:hover strong { color: var(--accent); }
+.ctaddr { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.ctbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ctmore { padding: 8px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: filter .12s; } .btn:hover:not(:disabled) { filter: brightness(1.06); } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Label<span>werk</span></h1>
+    <p>Etiketten für den Phomemo M220 · 203 dpi · 8 Punkte pro mm · reines Schwarzweiß</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel controls">
+      <div class="section">
+        <p class="eyebrow">Vorlage</p>
+        <div class="tabs" role="tablist" id="tabs"></div>
+      </div>
+
+      <div class="section">
+        <p class="eyebrow">Labelformat</p>
+        <div class="row">
+          <div class="f">
+            <label for="size">Größe (B × H)</label>
+            <select id="size"></select>
+          </div>
+          <div class="f">
+            <label for="margin">Rand (mm)</label>
+            <input type="number" id="margin" min="0" max="8" step="0.5">
+          </div>
+        </div>
+        <div class="row" id="customRow" hidden>
+          <div class="f"><label for="cw">Breite (mm)</label><input type="number" id="cw" min="10" max="80" step="1"></div>
+          <div class="f"><label for="ch">Höhe (mm)</label><input type="number" id="ch" min="8" max="200" step="1"></div>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="frame"> Rahmen</label>
+          <label class="check"><input type="checkbox" id="rotate"> Export um 90° drehen</label>
+        </div>
+      </div>
+
+      <div class="section" id="contactsSec" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <p class="eyebrow" id="ctTitle">Kontakte</p>
+          <button class="linkbtn" id="ctClear" type="button" hidden>Liste leeren</button>
+        </div>
+        <div class="drop" id="ctDrop">
+          <input type="file" id="ctFile" accept=".vcf,.vcard,.csv,text/vcard,text/x-vcard,text/csv" hidden>
+          <button class="btn" id="ctPick" type="button">vCard oder CSV laden</button>
+          <span class="hint">oder Datei hierher ziehen</span>
+        </div>
+        <div id="ctEmpty">Export aus Google Kontakte: unter contacts.google.com Kontakte markieren, dann <b>Exportieren</b> und <b>vCard</b> oder <b>Google CSV</b> wählen. Die Datei wird nur in deinem Browser gelesen.</div>
+        <div id="ctListWrap" style="display:flex;flex-direction:column;gap:10px" hidden>
+          <input type="text" id="ctSearch" placeholder="Name, Ort oder Straße suchen" autocomplete="off" aria-label="Kontakte durchsuchen">
+          <div class="ctlist" id="ctList" role="list"></div>
+          <div class="ctbar">
+            <label class="check"><input type="checkbox" id="ctAll"> Alle angezeigten wählen</label>
+            <button class="btn" id="ctZip" type="button" disabled>Auswahl als ZIP</button>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="ctOmitDE"> „Deutschland“ nicht drucken</label>
+            <label class="check"><input type="checkbox" id="ctRemember"> Auf diesem Gerät merken</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <p class="eyebrow" id="fieldsTitle">Inhalt</p>
+          <button class="linkbtn" id="reset" type="button">Beispiel wiederherstellen</button>
+        </div>
+        <div id="fields" style="display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="panel bench">
+        <div class="roll" id="roll">
+          <div class="labelbox">
+            <div class="dim w" id="dimW">50 mm</div>
+            <img id="preview" alt="Vorschau des Etiketts">
+            <div class="dim h" id="dimH">30 mm</div>
+          </div>
+        </div>
+        <div class="meta" id="meta"></div>
+        <div class="warns" id="warns"></div>
+      </div>
+
+      <div class="panel actions">
+        <div class="btns">
+          <button class="btn primary" id="savePng" type="button">PNG speichern</button>
+          <button class="btn" id="copyPng" type="button">Bild kopieren</button>
+        </div>
+        <div class="series" id="seriesBox" hidden>
+          <p class="eyebrow" style="color:var(--accent)">Serie für Lagerboxen</p>
+          <div class="row3">
+            <div class="f"><label for="sPattern">Muster</label><input type="text" id="sPattern" class="mono"></div>
+            <div class="f"><label for="sFrom">von</label><input type="number" id="sFrom" min="0"></div>
+            <div class="f"><label for="sTo">bis</label><input type="number" id="sTo" min="0"></div>
+          </div>
+          <div class="hint" style="font-size:11.5px;color:var(--muted)"><code>###</code> wird zur laufenden Nummer, z. B. BOX-### → BOX-001. Titel und Inhalt bleiben gleich (leer lassen für Vorrats-Etiketten).</div>
+          <div class="btns"><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
+        </div>
+      </div>
+
+      <div class="panel howto">
+        <h3>Drucken mit der Phomemo-App</h3>
+        <ol>
+          <li>In der App dieselbe Labelgröße wählen wie hier.</li>
+          <li>Bild einfügen und das gespeicherte PNG wählen.</li>
+          <li>Bild auf die volle Labelfläche ziehen, Dithering bzw. Graustufen aus.</li>
+          <li>Steht das Etikett quer zur Laufrichtung, „Export um 90° drehen“ aktivieren.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+const DPMM = 8; // 203 dpi
+const SIZES = ["30x20","40x20","40x30","50x20","50x25","50x30","50x40","60x30","60x40","70x40","70x50","80x40","80x50","80x60"];
+const FAM = {
+  sans: '"Archivo", "Helvetica Neue", Arial, sans-serif',
+  narrow: '"Archivo Narrow", "Arial Narrow", Arial, sans-serif',
+  mono: '"JetBrains Mono", "Courier New", monospace'
+};
+const todayISO = new Date().toISOString().slice(0, 10);
+
+const TEMPLATES = {
+  address: {
+    name: "Adresse", size: "60x40",
+    fields: [
+      { id: "showSender", label: "Absenderzeile oben", type: "check", def: true },
+      { id: "sender", label: "Absender (eine Zeile)", def: "M. Beispiel · Am Lager 3 · 66111 Saarbrücken", when: d => d.showSender },
+      { id: "name", label: "Name", def: "Erika Mustermann" },
+      { id: "extra", label: "Zusatz (Firma, c/o)", def: "" },
+      { id: "street", label: "Straße und Hausnummer", def: "Heidestraße 17" },
+      { id: "city", label: "PLZ und Ort", def: "51147 Köln" },
+      { id: "country", label: "Land (nur bei Auslandspost)", def: "" }
+    ]
+  },
+  box: {
+    name: "Lagerbox", size: "50x30", series: true,
+    fields: [
+      { id: "id", label: "Box-ID", def: "BOX-014", mono: true },
+      { id: "title", label: "Titel", def: "Elektronik Kleinteile" },
+      { id: "items", label: "Inhalt", type: "textarea", def: "Widerstände ¼ W\nKeramik-Kondensatoren\nJST-XH Stecker" },
+      { id: "loc", label: "Standort", def: "Regal B · Fach 3" },
+      { id: "qr", label: "QR-Code", type: "check", def: true },
+      { id: "qrData", label: "QR-Inhalt", def: "{id}", mono: true, hint: "{id} wird durch die Box-ID ersetzt, z. B. https://inventar.lan/box/{id}", when: d => d.qr }
+    ]
+  },
+  ship: {
+    name: "Versand", size: "80x50",
+    fields: [
+      { id: "from", label: "Absender", type: "textarea", def: "M. Beispiel\nAm Lager 3\n66111 Saarbrücken" },
+      { id: "to", label: "Empfänger", type: "textarea", def: "Erika Mustermann\nHeidestraße 17\n51147 Köln" },
+      { id: "service", label: "Versandart", def: "Paket", type: "combo", options: ["Paket", "Päckchen", "Warensendung", "Express", "Großbrief"] },
+      { id: "weight", label: "Gewicht", def: "2,4 kg" },
+      { id: "ref", label: "Referenz / Sendungsnummer (Barcode)", def: "ORD-2026-1127", mono: true, hint: "Leer lassen für ein Label ohne Barcode." },
+      { id: "fragile", label: "Zerbrechlich", type: "check", def: true, group: "Hinweise" },
+      { id: "up", label: "Oben", type: "check", def: false, group: "Hinweise" },
+      { id: "dry", label: "Vor Nässe schützen", type: "check", def: false, group: "Hinweise" }
+    ]
+  },
+  filament: {
+    name: "Filament", size: "50x30",
+    fields: [
+      { id: "material", label: "Material", type: "combo", options: ["PLA", "PLA+", "PLA Silk", "PETG", "ABS", "ASA", "TPU 95A", "PA12-CF", "PC", "PVA", "HIPS"], def: "PETG" },
+      { id: "brand", label: "Hersteller", def: "Prusament" },
+      { id: "color", label: "Farbname", def: "Galaxy Black" },
+      { id: "hex", label: "Farbton (wird als Raster gedruckt)", type: "color", def: "#2b2b33" },
+      { id: "dia", label: "Durchmesser", type: "select", options: ["1,75 mm", "2,85 mm"], def: "1,75 mm", half: true },
+      { id: "weight", label: "Spulengewicht", def: "1 kg", half: true },
+      { id: "nozzle", label: "Düse °C", def: "240–260", half: true },
+      { id: "bed", label: "Bett °C", def: "80–90", half: true },
+      { id: "drying", label: "Trocknen", def: "65 °C · 4 h", half: true },
+      { id: "opened", label: "Geöffnet am", type: "date", def: todayISO, half: true },
+      { id: "qr", label: "QR-Code", type: "check", def: false },
+      { id: "qrData", label: "QR-Inhalt", def: "", mono: true, hint: "z. B. Link auf die Spule in Spoolman", when: d => d.qr }
+    ]
+  },
+  free: {
+    name: "Freitext", size: "50x30",
+    fields: [
+      { id: "title", label: "Überschrift", def: "USB-C Kabel" },
+      { id: "sub", label: "Unterzeile", type: "textarea", def: "2 m · 100 W PD\nSchreibtisch links" },
+      { id: "align", label: "Ausrichtung", type: "select", options: ["Links", "Mitte"], def: "Links", half: true },
+      { id: "code", label: "Code", type: "select", options: ["Keiner", "QR-Code", "Barcode"], def: "QR-Code", half: true },
+      { id: "codeData", label: "Code-Inhalt", def: "KAB-0042", mono: true, when: d => d.code !== "Keiner" }
+    ]
+  }
+};
+
+/* ---------- state ---------- */
+const STORE_KEY = "labelwerk.v1";
+function defaults(tpl) { const o = {}; TEMPLATES[tpl].fields.forEach(f => o[f.id] = f.def); return o; }
+let state = {
+  tpl: "box", data: {}, size: {}, custom: {}, margin: 1.5, frame: false, rotate: false,
+  series: { pattern: "BOX-###", from: 1, to: 12 }
+};
+Object.keys(TEMPLATES).forEach(k => { state.data[k] = defaults(k); state.size[k] = TEMPLATES[k].size; state.custom[k] = { w: 50, h: 30 }; });
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+  if (saved && typeof saved === "object") {
+    for (const k of Object.keys(TEMPLATES)) {
+      if (saved.data && saved.data[k]) state.data[k] = Object.assign(defaults(k), saved.data[k]);
+      if (saved.size && saved.size[k]) state.size[k] = saved.size[k];
+      if (saved.custom && saved.custom[k]) state.custom[k] = saved.custom[k];
+    }
+    if (TEMPLATES[saved.tpl]) state.tpl = saved.tpl;
+    ["margin", "frame", "rotate"].forEach(k => { if (k in saved) state[k] = saved[k]; });
+    if (saved.series) Object.assign(state.series, saved.series);
+  }
+} catch (e) {}
+let saveTimer;
+function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }, 300); }
+
+function currentSize(tpl = state.tpl) {
+  const s = state.size[tpl];
+  if (s === "custom") {
+    const c = state.custom[tpl];
+    return { w: clamp(+c.w || 50, 10, 80), h: clamp(+c.h || 30, 8, 200) };
+  }
+  const [w, h] = s.split("x").map(Number);
+  return { w, h };
+}
+function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+/* ---------- text helpers ---------- */
+function setFont(ctx, px, weight = 400, fam = "sans") { ctx.font = `${weight} ${Math.max(1, Math.round(px))}px ${FAM[fam]}`; }
+function wrapText(ctx, text, maxW) {
+  const out = [];
+  for (const para of String(text).split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(""); continue; }
+    let line = "";
+    for (const w of words) {
+      const t = line ? line + " " + w : w;
+      if (!line || ctx.measureText(t).width <= maxW) line = t;
+      else { out.push(line); line = w; }
+    }
+    out.push(line);
+  }
+  while (out.length && out[out.length - 1] === "") out.pop();
+  return out;
+}
+function blockH(size, n, lh) { return n ? size * (1 + (n - 1) * lh) : 0; }
+function fit(ctx, text, maxW, maxH, o = {}) {
+  const weight = o.weight || 400, fam = o.fam || "sans", lh = o.lh || 1.18, maxLines = o.maxLines || 99;
+  const doWrap = o.wrap !== false, min = o.min || 9;
+  const max = Math.max(min, Math.floor(o.max || maxH));
+  const test = s => {
+    setFont(ctx, s, weight, fam);
+    let lines = doWrap ? wrapText(ctx, text, maxW) : String(text).split("\n");
+    if (!lines.length) lines = [""];
+    if (lines.length > maxLines) return null;
+    const wmax = Math.max(...lines.map(l => ctx.measureText(l).width));
+    if (wmax > maxW) return null;
+    if (blockH(s, lines.length, lh) > maxH) return null;
+    return { size: s, lines, weight, fam, lh };
+  };
+  let lo = min, hi = max, best = null;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; const r = test(mid); if (r) { best = r; lo = mid + 1; } else hi = mid - 1; }
+  if (best) return best;
+  // does not fit even at minimum size: truncate
+  setFont(ctx, min, weight, fam);
+  let lines = doWrap ? wrapText(ctx, text, maxW) : String(text).split("\n");
+  const n = Math.max(1, Math.min(maxLines, Math.floor((maxH - min) / (min * lh)) + 1));
+  lines = lines.slice(0, n).map(l => ellipsize(ctx, l, maxW));
+  return { size: min, lines, weight, fam, lh, overflow: true };
+}
+function ellipsize(ctx, s, maxW) {
+  if (ctx.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+  return s + "…";
+}
+function drawFit(ctx, f, x, y, w, h, o = {}) {
+  const align = o.align || "left", valign = o.valign || "top";
+  setFont(ctx, f.size, f.weight, f.fam);
+  ctx.fillStyle = o.color || "#000"; ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+  const bh = blockH(f.size, f.lines.length, f.lh);
+  const top = valign === "middle" ? y + (h - bh) / 2 : valign === "bottom" ? y + h - bh : y;
+  const ax = align === "center" ? x + w / 2 : align === "right" ? x + w : x;
+  f.lines.forEach((l, i) => ctx.fillText(l, ax, top + f.size * 0.8 + i * f.size * f.lh));
+  return bh;
+}
+
+/* ---------- codes ---------- */
+function drawQR(ctx, text, x, y, size, warn) {
+  size = Math.floor(size);
+  if (typeof qrcode !== "function") { placeholder(ctx, x, y, size, size, "QR"); warn("QR-Bibliothek nicht geladen."); return size; }
+  try {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    const q = qrcode(0, "M"); q.addData(text || " "); q.make();
+    const n = q.getModuleCount();
+    const mod = Math.floor(size / n);
+    if (mod < 2) warn("QR-Code ist sehr dicht: weniger Inhalt oder ein größeres Label lässt sich sicherer scannen.");
+    const m = Math.max(1, mod), real = m * n;
+    const ox = Math.round(x + (size - real) / 2), oy = Math.round(y + (size - real) / 2);
+    ctx.fillStyle = "#000";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(ox + c * m, oy + r * m, m, m);
+    return size;
+  } catch (e) {
+    placeholder(ctx, x, y, size, size, "QR"); warn("QR-Inhalt ist zu lang.");
+    return size;
+  }
+}
+function drawBarcode(ctx, text, x, y, w, h, warn) {
+  if (typeof JsBarcode !== "function") { placeholder(ctx, x, y, w, h, "Barcode"); warn("Barcode-Bibliothek nicht geladen."); return; }
+  const c = document.createElement("canvas");
+  try {
+    JsBarcode(c, text, { format: "CODE128", width: 1, height: 4, margin: 0, displayValue: false });
+    const modules = c.width + 20; // incl. quiet zone
+    const bw = Math.floor(w / modules);
+    if (bw < 1) { warn("Barcode ist zu lang für diese Labelbreite."); }
+    if (bw < 2 && bw >= 1) warn("Barcode-Striche sind nur 1 Punkt breit, Scannen kann unzuverlässig sein.");
+    JsBarcode(c, text, { format: "CODE128", width: Math.max(1, bw), height: Math.max(8, Math.round(h)), margin: 0, displayValue: false, background: "#ffffff", lineColor: "#000000" });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, Math.round(x + (w - c.width) / 2), Math.round(y));
+  } catch (e) { placeholder(ctx, x, y, w, h, "Barcode"); warn("Barcode-Inhalt ungültig."); }
+}
+function placeholder(ctx, x, y, w, h, t) {
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke();
+}
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+function ditherCircle(ctx, cx, cy, r, hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); const v = m ? parseInt(m[1], 16) : 0x808080;
+  const lum = (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
+  ctx.fillStyle = "#000";
+  const x0 = Math.floor(cx - r), y0 = Math.floor(cy - r), x1 = Math.ceil(cx + r), y1 = Math.ceil(cy + r);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+    if (dx * dx + dy * dy > r * r) continue;
+    if (lum * 16 < BAYER[y & 3][x & 3] + 0.5) ctx.fillRect(x, y, 1, 1);
+  }
+  ctx.lineWidth = 2; ctx.strokeStyle = "#000";
+  ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.stroke();
+}
+
+/* ---------- templates ---------- */
+const DRAW = {
+  address(ctx, B, d, warn) {
+    let { x, y, w, h } = B;
+    const gap = 1.2 * DPMM;
+    if (d.showSender && d.sender.trim()) {
+      const f = fit(ctx, d.sender, w, Math.min(h * 0.14, 3 * DPMM), { weight: 500, wrap: false, min: 10 });
+      const bh = drawFit(ctx, f, x, y, w, 0);
+      ctx.fillRect(x, Math.round(y + bh + 2), w, 2);
+      y += bh + 2 + gap; h -= bh + 2 + gap;
+    }
+    const lines = [
+      { t: d.name, wt: 700 }, { t: d.extra, wt: 500 }, { t: d.street, wt: 500 }, { t: d.city, wt: 600 },
+      { t: (d.country || "").toUpperCase(), wt: 700 }
+    ].filter(l => l.t && l.t.trim());
+    if (!lines.length) return;
+    const lh = 1.2;
+    let size = Math.floor(h / (1 + (lines.length - 1) * lh));
+    size = Math.min(size, 7 * DPMM);
+    for (const l of lines) { setFont(ctx, 100, l.wt); const wid = ctx.measureText(l.t).width; size = Math.min(size, Math.floor(100 * w / wid)); }
+    if (size < 10) { size = 10; warn("Adresse passt nicht vollständig auf das Label."); }
+    const bh = blockH(size, lines.length, lh);
+    const top = y + Math.max(0, (h - bh) / 2);
+    ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    lines.forEach((l, i) => { setFont(ctx, size, l.wt); ctx.fillText(ellipsize(ctx, l.t, w), x, top + size * 0.8 + i * size * lh); });
+  },
+
+  box(ctx, B, d, warn) {
+    let { x, y, w, h } = B;
+    const gap = Math.round(1.5 * DPMM);
+    if (d.qr) {
+      const qd = String(d.qrData || "{id}").split("{id}").join(d.id || "");
+      if (w / h >= 1.25) { const s = Math.min(h, w * 0.45); drawQR(ctx, qd, x, y + (h - s) / 2, s, warn); x += s + gap; w -= s + gap; }
+      else { const s = Math.min(w, h * 0.5); drawQR(ctx, qd, x + (w - s) / 2, y, s, warn); y += s + gap; h -= s + gap; }
+    }
+    if (d.id && d.id.trim()) {
+      const bh = Math.max(2.5 * DPMM, Math.round(h * 0.3)), pad = Math.max(3, Math.round(bh * 0.14));
+      ctx.fillStyle = "#000"; ctx.fillRect(x, y, w, bh);
+      const f = fit(ctx, d.id, w - 2 * pad, bh - 2 * pad, { weight: 700, fam: "mono", wrap: false, min: 10 });
+      drawFit(ctx, f, x + pad, y + pad, w - 2 * pad, bh - 2 * pad, { valign: "middle", color: "#fff" });
+      y += bh + Math.round(gap * 0.7); h -= bh + Math.round(gap * 0.7);
+    }
+    let locH = 0;
+    if (d.loc && d.loc.trim()) {
+      const f = fit(ctx, d.loc, w, Math.max(10, Math.min(h * 0.2, 3 * DPMM)), { weight: 600, fam: "narrow", wrap: false, min: 10 });
+      locH = blockH(f.size, 1, 1) + 4;
+      ctx.fillStyle = "#000"; ctx.fillRect(x, y + h - locH, w, 1);
+      drawFit(ctx, f, x, y + h - locH + 4, w, locH - 4, { valign: "bottom" });
+      h -= locH + 3;
+    }
+    const hasItems = d.items && d.items.trim();
+    let tSize = 6 * DPMM;
+    if (d.title && d.title.trim()) {
+      const f = fit(ctx, d.title, w, hasItems ? h * 0.48 : h, { weight: 700, maxLines: 2, min: 10, lh: 1.08 });
+      if (f.overflow) warn("Titel ist für dieses Labelformat zu lang.");
+      const bh = drawFit(ctx, f, x, y, w, h, { valign: hasItems ? "top" : "middle" });
+      tSize = f.size; y += bh + 0.5 * DPMM; h -= bh + 0.5 * DPMM;
+    }
+    if (hasItems && h > 8) {
+      const f = fit(ctx, d.items, w, h, { weight: 500, max: tSize * 0.8, min: 9, lh: 1.15 });
+      if (f.overflow) warn("Inhaltsliste ist gekürzt, sie passt nicht ganz aufs Label.");
+      drawFit(ctx, f, x, y, w, h);
+    }
+  },
+
+  ship(ctx, B, d, warn) {
+    const { x, y, w, h } = B;
+    const gap = Math.round(1.2 * DPMM);
+    const small = Math.max(10, Math.round(h * 0.055));
+    // top band
+    const topH = Math.round(h * 0.3);
+    const leftW = Math.round(w * 0.58);
+    setFont(ctx, small, 700); ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("ABSENDER", x, y + small * 0.8);
+    const fromF = fit(ctx, d.from, leftW - gap, topH - small - 4, { weight: 500, wrap: false, min: 9, lh: 1.12 });
+    drawFit(ctx, fromF, x, y + small + 4, leftW - gap, topH - small - 4);
+    // right side: service, weight, hints
+    const rx = x + leftW, rw = w - leftW;
+    const hints = [d.fragile && "ZERBRECHLICH", d.up && "OBEN ↑", d.dry && "VOR NÄSSE SCHÜTZEN"].filter(Boolean);
+    const hintH = hints.length ? Math.round(topH * 0.3) : 0;
+    const svcF = fit(ctx, (d.service || "").toUpperCase(), rw, (topH - hintH) * 0.38, { weight: 800, fam: "narrow", wrap: false, min: 10 });
+    if (d.service) drawFit(ctx, svcF, rx, y, rw, 0, { align: "right" });
+    if (d.weight) {
+      const wy = y + (d.service ? blockH(svcF.size, 1, 1) + 3 : 0);
+      const wf = fit(ctx, d.weight, rw, topH - hintH - (wy - y) - 3, { weight: 700, wrap: false, min: 10 });
+      drawFit(ctx, wf, rx, wy, rw, 0, { align: "right" });
+    }
+    if (hints.length) {
+      let hx = rx + rw; const hy = y + topH - hintH;
+      const fs = Math.max(9, Math.round(hintH * 0.62));
+      setFont(ctx, fs, 700, "narrow");
+      for (const t of hints.slice().reverse()) {
+        const tw = ctx.measureText(t).width + fs * 0.7;
+        if (hx - tw < rx - leftW * 0.4) break;
+        ctx.fillStyle = "#000"; ctx.fillRect(Math.round(hx - tw), hy, Math.round(tw), hintH);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(t, hx - tw / 2, hy + hintH / 2 + fs * 0.35);
+        hx -= tw + 4;
+      }
+    }
+    // divider
+    const dy = y + topH + Math.round(gap * 0.6);
+    ctx.fillStyle = "#000"; ctx.fillRect(x, dy, w, 3);
+    // bottom barcode
+    let bottomH = 0;
+    if (d.ref && d.ref.trim()) {
+      bottomH = Math.round(h * 0.24);
+      const txt = Math.max(10, Math.round(bottomH * 0.26));
+      const by = y + h - bottomH;
+      drawBarcode(ctx, d.ref, x, by, w, bottomH - txt - 3, warn);
+      setFont(ctx, txt, 700, "mono"); ctx.fillStyle = "#000"; ctx.textAlign = "center";
+      ctx.fillText(ellipsize(ctx, d.ref, w), x + w / 2, y + h - 1);
+    }
+    // recipient
+    const ry = dy + 3 + gap, rh = y + h - bottomH - (bottomH ? gap : 0) - ry;
+    const tagF = { size: small, lines: ["EMPFÄNGER"], weight: 700, fam: "sans", lh: 1 };
+    setFont(ctx, small, 700); const tagW = ctx.measureText("EMPFÄNGER").width + small;
+    ctx.fillStyle = "#000"; ctx.fillRect(x, ry, Math.round(tagW), Math.round(small * 1.35));
+    drawFit(ctx, tagF, x + small / 2, ry + small * 0.18, tagW, 0, { color: "#fff" });
+    const toY = ry + small * 1.35 + 4, toH = rh - small * 1.35 - 4;
+    const toLines = (d.to || "").split("\n").filter(s => s.trim());
+    if (toLines.length && toH > 10) {
+      const f = fit(ctx, toLines.join("\n"), w, toH, { weight: 600, wrap: false, min: 10, lh: 1.15, max: 7 * DPMM });
+      if (f.overflow) warn("Empfängeradresse passt nicht vollständig.");
+      drawFit(ctx, f, x, toY, w, toH, { valign: "middle" });
+    }
+  },
+
+  filament(ctx, B, d, warn) {
+    let { x, y, w, h } = B;
+    const gap = Math.round(1.3 * DPMM);
+    if (d.qr && d.qrData && d.qrData.trim()) {
+      const s = Math.min(h, w * 0.3);
+      drawQR(ctx, d.qrData, x + w - s, y + (h - s) / 2, s, warn);
+      w -= s + gap;
+    }
+    // material block
+    const bw = Math.round(w * 0.38), pad = Math.max(4, Math.round(bw * 0.07));
+    ctx.fillStyle = "#000"; ctx.fillRect(x, y, bw, h);
+    const diaH = Math.round(h * 0.2);
+    const mf = fit(ctx, d.material || "", bw - 2 * pad, h - diaH - 3 * pad, { weight: 800, fam: "narrow", maxLines: 2, lh: 1.0, min: 10 });
+    drawFit(ctx, mf, x + pad, y + pad, bw - 2 * pad, h - diaH - 3 * pad, { valign: "middle", align: "center", color: "#fff" });
+    if (d.dia) {
+      const df = fit(ctx, d.dia, bw - 2 * pad, diaH, { weight: 600, fam: "sans", wrap: false, min: 9 });
+      drawFit(ctx, df, x + pad, y + h - pad - diaH, bw - 2 * pad, diaH, { valign: "bottom", align: "center", color: "#fff" });
+    }
+    // right column
+    const cx = x + bw + gap, cw = w - bw - gap;
+    let cy = y;
+    if (d.brand) {
+      const f = fit(ctx, d.brand.toUpperCase(), cw, h * 0.15, { weight: 700, fam: "narrow", wrap: false, min: 9 });
+      cy += drawFit(ctx, f, cx, cy, cw, 0) + Math.round(0.6 * DPMM);
+    }
+    const rowH = Math.round(h * 0.26);
+    const r = rowH / 2;
+    ditherCircle(ctx, cx + r, cy + r, r, d.hex);
+    if (d.color) {
+      const f = fit(ctx, d.color, cw - rowH - 6, rowH, { weight: 700, maxLines: 2, lh: 1.02, min: 9 });
+      drawFit(ctx, f, cx + rowH + 6, cy, cw - rowH - 6, rowH, { valign: "middle" });
+    }
+    cy += rowH + Math.round(0.8 * DPMM);
+    const det = [];
+    if (d.nozzle) det.push("Düse " + d.nozzle + " °C");
+    if (d.bed) det.push("Bett " + d.bed + " °C");
+    if (d.drying) det.push("Trocknen " + d.drying);
+    const tail = [d.weight, d.opened ? "offen " + fmtDate(d.opened) : ""].filter(Boolean).join(" · ");
+    if (tail) det.push(tail);
+    const rest = y + h - cy;
+    if (det.length && rest > 8) {
+      const f = fit(ctx, det.join("\n"), cw, rest, { weight: 500, fam: "narrow", wrap: false, min: 9, lh: 1.12, max: 4 * DPMM });
+      if (f.overflow) warn("Nicht alle Druckwerte passen auf das Label.");
+      drawFit(ctx, f, cx, cy, cw, rest, { valign: "bottom" });
+    }
+  },
+
+  free(ctx, B, d, warn) {
+    let { x, y, w, h } = B;
+    const gap = Math.round(1.5 * DPMM);
+    const align = d.align === "Mitte" ? "center" : "left";
+    const data = (d.codeData || "").trim();
+    if (d.code === "QR-Code" && data) {
+      if (w / h >= 1.2) { const s = Math.min(h, w * 0.42); drawQR(ctx, data, x, y + (h - s) / 2, s, warn); x += s + gap; w -= s + gap; }
+      else { const s = Math.min(w, h * 0.5); drawQR(ctx, data, x + (w - s) / 2, y, s, warn); y += s + gap; h -= s + gap; }
+    } else if (d.code === "Barcode" && data) {
+      const bh = Math.round(h * 0.32);
+      drawBarcode(ctx, data, x, y + h - bh, w, bh, warn);
+      h -= bh + gap;
+    }
+    const sub = (d.sub || "").trim();
+    let used = 0;
+    const tf = d.title ? fit(ctx, d.title, w, sub ? h * 0.55 : h, { weight: 800, maxLines: 3, lh: 1.04, min: 10 }) : null;
+    const sf = sub ? fit(ctx, sub, w, h - (tf ? blockH(tf.size, tf.lines.length, tf.lh) + 0.8 * DPMM : 0), { weight: 500, max: tf ? tf.size * 0.62 : h, min: 9, lh: 1.15 }) : null;
+    if ((tf && tf.overflow) || (sf && sf.overflow)) warn("Text ist gekürzt, er passt nicht ganz aufs Label.");
+    const th = tf ? blockH(tf.size, tf.lines.length, tf.lh) : 0;
+    const sh = sf ? blockH(sf.size, sf.lines.length, sf.lh) : 0;
+    const total = th + sh + (tf && sf ? 0.8 * DPMM : 0);
+    let top = y + Math.max(0, (h - total) / 2);
+    if (tf) { drawFit(ctx, tf, x, top, w, 0, { align }); top += th + 0.8 * DPMM; }
+    if (sf) drawFit(ctx, sf, x, top, w, 0, { align });
+  }
+};
+function fmtDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : iso; }
+
+/* ---------- rendering ---------- */
+function render(tpl, data, sizeMM) {
+  const W = Math.round(sizeMM.w * DPMM), H = Math.round(sizeMM.h * DPMM);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  const M = Math.round((+state.margin || 0) * DPMM);
+  const warns = new Set(); const warn = t => warns.add(t);
+  let inset = M;
+  if (state.frame) {
+    const fw = 3, off = Math.max(0, M - 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(off, off, W - 2 * off, fw); ctx.fillRect(off, H - off - fw, W - 2 * off, fw);
+    ctx.fillRect(off, off, fw, H - 2 * off); ctx.fillRect(W - off - fw, off, fw, H - 2 * off);
+    inset = off + fw + Math.max(6, Math.round(0.8 * DPMM));
+  }
+  const B = { x: inset, y: inset, w: W - 2 * inset, h: H - 2 * inset };
+  if (B.w > 16 && B.h > 16) DRAW[tpl](ctx, B, data, warn);
+  else warn("Der Rand ist zu groß für dieses Labelformat.");
+  // hard threshold to pure black/white
+  const img = ctx.getImageData(0, 0, W, H), p = img.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const v = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) < 140 ? 0 : 255;
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return { canvas: c, warns: [...warns] };
+}
+function forExport(c) {
+  if (!state.rotate) return c;
+  const r = document.createElement("canvas"); r.width = c.height; r.height = c.width;
+  const ctx = r.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  ctx.translate(r.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(c, 0, 0);
+  return r;
+}
+const toBlob = c => new Promise(res => c.toBlob(res, "image/png"));
+
+const $ = id => document.getElementById(id);
+let lastCanvas = null;
+function refresh() {
+  const sz = currentSize();
+  const { canvas, warns } = render(state.tpl, state.data[state.tpl], sz);
+  lastCanvas = canvas;
+  const img = $("preview");
+  img.src = canvas.toDataURL("image/png");
+  const roll = $("roll");
+  const avail = Math.max(160, roll.clientWidth - 70);
+  const cssW = Math.min(avail, sz.w * 7.5);
+  img.style.width = cssW + "px";
+  const cssH = cssW * sz.h / sz.w;
+  roll.style.setProperty("--liner-h", Math.round(cssH + 16) + "px");
+  img.style.borderRadius = Math.max(2, cssW / sz.w * 1.2) + "px";
+  $("dimW").textContent = fmtMM(sz.w) + " mm";
+  $("dimH").textContent = fmtMM(sz.h) + " mm";
+  const ex = state.rotate ? `${canvas.height} × ${canvas.width}` : `${canvas.width} × ${canvas.height}`;
+  $("meta").textContent = `${ex} Punkte · 203 dpi${state.rotate ? " · Export gedreht" : ""}`;
+  const wb = $("warns"); wb.textContent = "";
+  warns.forEach(t => { const d = document.createElement("div"); d.className = "warn"; d.textContent = t; wb.appendChild(d); });
+  persist();
+}
+function fmtMM(v) { return String(v).replace(".", ","); }
+let raf = 0;
+function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(refresh); }
+
+/* ---------- form ---------- */
+function buildTabs() {
+  const t = $("tabs"); t.textContent = "";
+  for (const [k, def] of Object.entries(TEMPLATES)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab"; b.id = "tab-" + k; b.textContent = def.name;
+    b.setAttribute("aria-selected", k === state.tpl ? "true" : "false");
+    b.addEventListener("click", () => { state.tpl = k; buildTabs(); buildForm(); schedule(); });
+    t.appendChild(b);
+  }
+}
+function buildSizeSelect() {
+  const s = $("size"); s.textContent = "";
+  for (const z of SIZES) { const o = document.createElement("option"); o.value = z; o.textContent = z.replace("x", " × ") + " mm"; s.appendChild(o); }
+  const o = document.createElement("option"); o.value = "custom"; o.textContent = "Eigene Größe …"; s.appendChild(o);
+}
+function syncGlobal() {
+  const cur = state.size[state.tpl];
+  if (cur !== "custom" && !SIZES.includes(cur)) state.size[state.tpl] = TEMPLATES[state.tpl].size;
+  $("size").value = state.size[state.tpl];
+  $("customRow").hidden = state.size[state.tpl] !== "custom";
+  $("cw").value = state.custom[state.tpl].w; $("ch").value = state.custom[state.tpl].h;
+  $("margin").value = state.margin; $("frame").checked = !!state.frame; $("rotate").checked = !!state.rotate;
+  $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
+  $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
+  renderContacts();
+}
+function buildForm() {
+  const tpl = state.tpl, def = TEMPLATES[tpl], data = state.data[tpl];
+  $("fieldsTitle").textContent = "Inhalt · " + def.name;
+  const box = $("fields"); box.textContent = "";
+  const wrappers = [];
+  let halfRow = null, checkRow = null, checkGroup = null;
+  for (const f of def.fields) {
+    const id = `fld-${tpl}-${f.id}`;
+    let el;
+    if (f.type === "check") {
+      const lab = document.createElement("label"); lab.className = "check";
+      const inp = document.createElement("input"); inp.type = "checkbox"; inp.id = id; inp.checked = !!data[f.id];
+      inp.addEventListener("change", () => { data[f.id] = inp.checked; updateVis(); schedule(); });
+      lab.append(inp, document.createTextNode(" " + f.label));
+      if (f.group) {
+        if (checkGroup !== f.group) {
+          const w = document.createElement("div"); w.className = "f";
+          const l = document.createElement("span"); l.className = "lbl"; l.textContent = f.group;
+          checkRow = document.createElement("div"); checkRow.className = "checks";
+          w.append(l, checkRow); box.appendChild(w); checkGroup = f.group;
+        }
+        checkRow.appendChild(lab); halfRow = null; continue;
+      }
+      el = lab; checkGroup = null;
+    } else {
+      checkGroup = null;
+      el = document.createElement("div"); el.className = "f";
+      const lab = document.createElement("label"); lab.htmlFor = id; lab.textContent = f.label;
+      let inp;
+      if (f.type === "textarea") { inp = document.createElement("textarea"); inp.rows = 3; }
+      else if (f.type === "select") {
+        inp = document.createElement("select");
+        f.options.forEach(o => { const op = document.createElement("option"); op.value = o; op.textContent = o; inp.appendChild(op); });
+      } else if (f.type === "color") {
+        const cp = document.createElement("div"); cp.className = "colorpick";
+        const c = document.createElement("input"); c.type = "color"; c.id = id; c.value = data[f.id] || "#808080";
+        const t = document.createElement("input"); t.type = "text"; t.className = "mono"; t.id = id + "-hex"; t.value = c.value; t.setAttribute("aria-label", f.label + " als Hex-Wert");
+        c.addEventListener("input", () => { data[f.id] = c.value; t.value = c.value; schedule(); });
+        t.addEventListener("input", () => { if (/^#[0-9a-f]{6}$/i.test(t.value)) { data[f.id] = t.value; c.value = t.value; schedule(); } });
+        cp.append(c, t); el.append(lab, cp);
+        lab.htmlFor = id;
+      } else {
+        inp = document.createElement("input"); inp.type = f.type === "date" ? "date" : "text";
+        if (f.type === "combo") {
+          const dl = document.createElement("datalist"); dl.id = id + "-list";
+          f.options.forEach(o => { const op = document.createElement("option"); op.value = o; dl.appendChild(op); });
+          el.appendChild(dl); inp.setAttribute("list", dl.id);
+        }
+      }
+      if (inp) {
+        inp.id = id; inp.value = data[f.id] ?? "";
+        if (f.mono) inp.classList.add("mono");
+        inp.autocomplete = "off"; inp.spellcheck = false;
+        inp.addEventListener("input", () => { data[f.id] = inp.value; updateVis(); schedule(); });
+        inp.addEventListener("change", () => { data[f.id] = inp.value; updateVis(); schedule(); });
+        el.prepend(lab); el.appendChild(inp);
+      }
+      if (f.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = f.hint; el.appendChild(h); }
+    }
+    if (f.when) wrappers.push([el, f.when]);
+    if (f.half) {
+      if (!halfRow) { halfRow = document.createElement("div"); halfRow.className = "row"; box.appendChild(halfRow); halfRow.appendChild(el); }
+      else { halfRow.appendChild(el); halfRow = null; }
+    } else { halfRow = null; box.appendChild(el); }
+  }
+  function updateVis() { wrappers.forEach(([el, fn]) => el.hidden = !fn(data)); }
+  updateVis();
+  syncGlobal();
+}
+
+/* ---------- global controls ---------- */
+$("size").addEventListener("change", e => { state.size[state.tpl] = e.target.value; syncGlobal(); schedule(); });
+$("cw").addEventListener("input", e => { state.custom[state.tpl].w = e.target.value; schedule(); });
+$("ch").addEventListener("input", e => { state.custom[state.tpl].h = e.target.value; schedule(); });
+$("margin").addEventListener("input", e => { state.margin = clamp(+e.target.value || 0, 0, 8); schedule(); });
+$("frame").addEventListener("change", e => { state.frame = e.target.checked; schedule(); });
+$("rotate").addEventListener("change", e => { state.rotate = e.target.checked; schedule(); });
+$("reset").addEventListener("click", () => { state.data[state.tpl] = defaults(state.tpl); buildForm(); schedule(); toast("Beispielwerte wiederhergestellt"); });
+$("sPattern").addEventListener("input", e => { state.series.pattern = e.target.value; persist(); });
+$("sFrom").addEventListener("input", e => { state.series.from = +e.target.value || 0; persist(); });
+$("sTo").addEventListener("input", e => { state.series.to = +e.target.value || 0; persist(); });
+window.addEventListener("resize", schedule);
+
+/* ---------- saving ---------- */
+let downloads = null;
+const inArtifact = !!(window.claude && typeof window.claude.use === "function");
+if (inArtifact) {
+  window.claude.use("downloads").then(d => { downloads = d; }).catch(() => {});
+}
+async function saveFile(filename, blob) {
+  if (!inArtifact) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("Gespeichert: " + filename); return;
+  }
+  if (!downloads) { toast("Speichern ist hier nicht verfügbar. Rechtsklick auf die Vorschau → „Bild speichern unter …“"); return; }
+  try { await downloads.save({ filename, data: blob }); toast("Gespeichert: " + filename); }
+  catch (e) {
+    const code = e && e.code;
+    if (code === "declined") toast("Speichern abgebrochen");
+    else if (code === "rate_limited") toast("Bitte kurz warten und erneut versuchen.");
+    else if (code === "host_unavailable") toast("Diese App kann keine Dateien speichern. Öffne das Label im Browser.");
+    else toast("Speichern nicht möglich. Rechtsklick auf die Vorschau → „Bild speichern unter …“");
+  }
+}
+function slug(s) { return String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40); }
+function fileBase() {
+  const d = state.data[state.tpl], sz = currentSize();
+  const key = { address: d.name, box: d.id, ship: d.ref || d.to.split("\n")[0], filament: (d.material || "") + " " + (d.color || ""), free: d.title }[state.tpl];
+  return [slug(TEMPLATES[state.tpl].name), slug(key)].filter(Boolean).join("_") + `_${sz.w}x${sz.h}`;
+}
+$("savePng").addEventListener("click", async () => {
+  if (!lastCanvas) return;
+  const blob = await toBlob(forExport(lastCanvas));
+  saveFile(fileBase() + ".png", blob);
+});
+$("copyPng").addEventListener("click", () => {
+  if (!lastCanvas || !navigator.clipboard || typeof ClipboardItem === "undefined") { toast("Kopieren wird hier nicht unterstützt."); return; }
+  const p = toBlob(forExport(lastCanvas));
+  navigator.clipboard.write([new ClipboardItem({ "image/png": p })])
+    .then(() => toast("Bild in die Zwischenablage kopiert"))
+    .catch(() => toast("Kopieren wurde blockiert. Nutze „PNG speichern“."));
+});
+$("saveZip").addEventListener("click", async () => {
+  const { pattern, from, to } = state.series;
+  const a = Math.min(from, to), b = Math.max(from, to);
+  if (b - a > 499) { toast("Höchstens 500 Labels pro Serie."); return; }
+  if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
+  const btn = $("saveZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
+  try {
+    const zip = new JSZip(), sz = currentSize();
+    for (let n = a; n <= b; n++) {
+      const id = /#+/.test(pattern) ? pattern.replace(/#+/, m => String(n).padStart(m.length, "0")) : pattern + n;
+      const data = Object.assign({}, state.data.box, { id });
+      const { canvas } = render("box", data, sz);
+      zip.file(`${slug(id) || "box-" + n}.png`, await toBlob(forExport(canvas)));
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    await saveFile(`lagerbox-serie_${a}-${b}_${sz.w}x${sz.h}.zip`, blob);
+  } finally { btn.disabled = false; btn.textContent = "Serie als ZIP speichern"; }
+});
+
+let toastTimer;
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 3200); }
+
+/* ---------- contacts (vCard / Google CSV) ---------- */
+const CT_KEY = "labelwerk.contacts.v1";
+let contacts = [];
+const ctSelected = new Set();
+let ctVisible = [], ctActive = -1;
+const ctOpt = { omitDE: true, remember: false };
+try {
+  const s = JSON.parse(localStorage.getItem(CT_KEY) || "null");
+  if (s && Array.isArray(s.list)) { contacts = s.list; ctOpt.remember = true; }
+  if (s && typeof s.omitDE === "boolean") ctOpt.omitDE = s.omitDE;
+} catch (e) {}
+function persistContacts() {
+  try {
+    if (ctOpt.remember) localStorage.setItem(CT_KEY, JSON.stringify({ list: contacts, omitDE: ctOpt.omitDE }));
+    else localStorage.removeItem(CT_KEY);
+  } catch (e) {}
+}
+
+const ADR_LABELS = { home: "Privat", work: "Geschäftlich", other: "Andere", privat: "Privat", "geschäftlich": "Geschäftlich", arbeit: "Geschäftlich", sonstige: "Andere" };
+function niceLabel(l) { l = String(l || "").replace(/^\*\s*/, "").trim(); return ADR_LABELS[l.toLowerCase()] || l; }
+function isDomestic(c) { return /^(de|deu|germany|deutschland|bundesrepublik deutschland)$/i.test(String(c || "").trim()); }
+function mkEntry(name, org, a) {
+  const street = [a.street, a.pobox ? "Postfach " + a.pobox : ""].filter(Boolean).join("\n").trim();
+  return {
+    name: String(name || "").trim(), org: String(org || "").trim(), label: a.label || "",
+    street, ext: String(a.ext || "").trim(), city: String(a.city || "").trim(), postal: String(a.postal || "").trim(),
+    region: String(a.region || "").trim(), country: String(a.country || "").trim()
+  };
+}
+const hasAdr = a => !!(a.street || a.city || a.postal || a.pobox);
+
+function vUnesc(s) { return String(s || "").replace(/\\n/gi, "\n").replace(/\\([,;\\:])/g, "$1").trim(); }
+function vSplit(s) { return String(s).split(/(?<!\\);/); }
+function decodeQP(s) {
+  const bytes = [];
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "=" && /^[0-9A-F]{2}$/i.test(s.substr(i + 1, 2))) { bytes.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+    else bytes.push(s.charCodeAt(i) & 255);
+  }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes)); }
+  catch (e) { return new TextDecoder("windows-1252").decode(new Uint8Array(bytes)); }
+}
+function parseVCF(text) {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+  const out = []; let cur = null;
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    const colon = line.indexOf(":");
+    if (colon > 0 && /QUOTED-PRINTABLE/i.test(line.slice(0, colon))) {
+      while (line.endsWith("=") && i + 1 < lines.length) line = line.slice(0, -1) + lines[++i];
+    }
+    if (/^BEGIN:VCARD/i.test(line)) { cur = { fn: "", n: null, org: "", adrs: [] }; continue; }
+    if (/^END:VCARD/i.test(line)) {
+      if (cur) {
+        const n = cur.n || [];
+        const name = cur.fn || [n[3], n[1], n[2], n[0], n[4]].filter(Boolean).join(" ");
+        cur.adrs.filter(hasAdr).forEach(a => out.push(mkEntry(name || cur.org, name ? cur.org : "", a)));
+      }
+      cur = null; continue;
+    }
+    if (!cur || colon < 0) continue;
+    const head = line.slice(0, colon), value = line.slice(colon + 1);
+    const parts = head.split(";");
+    const prop = parts[0].replace(/^item\d+\./i, "").toUpperCase();
+    const params = parts.slice(1);
+    const dec = /QUOTED-PRINTABLE/i.test(head) ? decodeQP : (v => v);
+    if (prop === "FN") cur.fn = vUnesc(dec(value));
+    else if (prop === "N") cur.n = vSplit(dec(value)).map(vUnesc);
+    else if (prop === "ORG") cur.org = vSplit(dec(value)).map(vUnesc).filter(Boolean).join(", ");
+    else if (prop === "ADR") {
+      const f = vSplit(dec(value)).map(vUnesc);
+      let types = [];
+      params.forEach(p => {
+        const m = /^TYPE=(.+)$/i.exec(p);
+        if (m) types.push(...m[1].replace(/"/g, "").split(","));
+        else if (!p.includes("=")) types.push(p);
+      });
+      const type = types.find(t => !/^(pref|postal|parcel|dom|intl)$/i.test(t)) || "";
+      cur.adrs.push({ label: niceLabel(type), pobox: f[0] || "", ext: f[1] || "", street: f[2] || "", city: f[3] || "", region: f[4] || "", postal: f[5] || "", country: f[6] || "" });
+    }
+  }
+  return out;
+}
+function parseCSVRows(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/, 1)[0];
+  const delim = first.split(";").length > first.split(",").length ? ";" : ",";
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(f); f = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(v => v.trim()));
+}
+function parseCSV(text) {
+  const rows = parseCSVRows(text);
+  if (rows.length < 2) return [];
+  const H = rows[0].map(h => h.trim());
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const g = k => { const i = H.indexOf(k); return i < 0 ? "" : String(r[i] || "").split(" ::: ")[0].trim(); };
+    const name = g("Name") || [g("Name Prefix"), g("First Name") || g("Given Name"), g("Middle Name") || g("Additional Name"), g("Last Name") || g("Family Name"), g("Name Suffix")].filter(Boolean).join(" ");
+    const org = g("Organization Name") || g("Organization 1 - Name");
+    for (let i = 1; i <= 9; i++) {
+      const p = `Address ${i} - `;
+      if (!H.some(h => h.startsWith(p))) break;
+      const a = { label: niceLabel(g(p + "Label") || g(p + "Type")), street: g(p + "Street"), city: g(p + "City"), postal: g(p + "Postal Code"),
+        region: g(p + "Region"), country: g(p + "Country"), pobox: g(p + "PO Box"), ext: g(p + "Extended Address") };
+      if (!hasAdr(a)) {
+        const fm = String(r[H.indexOf(p + "Formatted")] || "").split(/\n/).map(s => s.trim()).filter(Boolean);
+        if (fm.length) {
+          a.street = fm[0] || "";
+          const m = /^(\d{4,5})\s+(.+)$/.exec(fm[1] || "");
+          if (m) { a.postal = m[1]; a.city = m[2]; } else a.city = fm[1] || "";
+          a.country = fm[2] || "";
+        }
+      }
+      if (hasAdr(a)) out.push(mkEntry(name || org, name ? org : "", a));
+    }
+  }
+  return out;
+}
+function entryCountry(e) { return e.country && !(ctOpt.omitDE && isDomestic(e.country)) ? e.country : ""; }
+function applyEntry(e, tpl) {
+  const d = Object.assign({}, state.data[tpl]);
+  const cityLine = [e.postal, e.city].filter(Boolean).join(" ");
+  if (tpl === "address") {
+    d.name = e.name; d.extra = [e.org, e.ext].filter(Boolean).join(", ");
+    d.street = e.street.split("\n").filter(Boolean).join(", "); d.city = cityLine; d.country = entryCountry(e);
+  } else if (tpl === "ship") {
+    d.to = [e.name, e.org, e.ext, ...e.street.split("\n"), cityLine, entryCountry(e).toUpperCase()].filter(s => s && s.trim()).join("\n");
+  }
+  return d;
+}
+
+function renderContacts() {
+  const show = state.tpl === "address" || state.tpl === "ship";
+  $("contactsSec").hidden = !show;
+  if (!show) return;
+  const has = contacts.length > 0;
+  $("ctListWrap").hidden = !has; $("ctEmpty").hidden = has; $("ctClear").hidden = !has;
+  $("ctTitle").textContent = has ? `Kontakte · ${contacts.length} Adressen` : "Kontakte";
+  $("ctOmitDE").checked = ctOpt.omitDE; $("ctRemember").checked = ctOpt.remember;
+  const q = $("ctSearch").value.trim().toLowerCase();
+  ctVisible = contacts.map((e, i) => i).filter(i => {
+    if (!q) return true;
+    const e = contacts[i];
+    return [e.name, e.org, e.street, e.postal, e.city, e.country].join(" ").toLowerCase().includes(q);
+  });
+  const list = $("ctList"); list.textContent = "";
+  const LIMIT = 300;
+  for (const i of ctVisible.slice(0, LIMIT)) {
+    const e = contacts[i];
+    const row = document.createElement("div"); row.className = "ctrow" + (i === ctActive ? " active" : ""); row.setAttribute("role", "listitem");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "ct-" + i; cb.checked = ctSelected.has(i);
+    cb.setAttribute("aria-label", e.name + " auswählen");
+    cb.addEventListener("change", () => { cb.checked ? ctSelected.add(i) : ctSelected.delete(i); updateCtBar(); });
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "ctpick";
+    btn.title = "Adresse ins Label übernehmen";
+    const nm = document.createElement("span"); nm.className = "ctname";
+    const st = document.createElement("strong"); st.textContent = e.name || e.org || "Ohne Namen"; nm.appendChild(st);
+    if (e.label) { const c = document.createElement("span"); c.className = "chip"; c.textContent = e.label; nm.appendChild(c); }
+    const ad = document.createElement("span"); ad.className = "ctaddr";
+    ad.textContent = [e.street.split("\n")[0], [e.postal, e.city].filter(Boolean).join(" "), e.country].filter(Boolean).join(" · ");
+    btn.append(nm, ad);
+    btn.addEventListener("click", () => {
+      state.data[state.tpl] = applyEntry(e, state.tpl); ctActive = i;
+      buildForm(); schedule(); toast("Übernommen: " + (e.name || e.org));
+    });
+    row.append(cb, btn); list.appendChild(row);
+  }
+  if (ctVisible.length > LIMIT) {
+    const m = document.createElement("div"); m.className = "ctmore";
+    m.textContent = `${ctVisible.length - LIMIT} weitere Treffer. Suche eingrenzen, um sie zu sehen.`;
+    list.appendChild(m);
+  } else if (!ctVisible.length) {
+    const m = document.createElement("div"); m.className = "ctmore"; m.textContent = "Keine Treffer."; list.appendChild(m);
+  }
+  updateCtBar();
+}
+function updateCtBar() {
+  const n = ctSelected.size;
+  $("ctZip").disabled = !n;
+  $("ctZip").textContent = n ? `Auswahl als ZIP (${n})` : "Auswahl als ZIP";
+  const shown = ctVisible.slice(0, 300);
+  $("ctAll").checked = shown.length > 0 && shown.every(i => ctSelected.has(i));
+}
+async function loadContactFile(file) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder("windows-1252").decode(buf); }
+  const list = /BEGIN:VCARD/i.test(text) ? parseVCF(text) : parseCSV(text);
+  if (!list.length) { toast("Keine Postadressen gefunden. Erwartet wird eine vCard- oder Google-CSV-Datei."); return; }
+  list.sort((a, b) => (a.name || a.org).localeCompare(b.name || b.org, "de"));
+  contacts = list; ctSelected.clear(); ctActive = -1; $("ctSearch").value = "";
+  persistContacts(); renderContacts();
+  toast(`${list.length} Adressen geladen`);
+}
+$("ctPick").addEventListener("click", () => $("ctFile").click());
+$("ctFile").addEventListener("change", e => { loadContactFile(e.target.files[0]); e.target.value = ""; });
+const drop = $("ctDrop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => loadContactFile(e.dataTransfer && e.dataTransfer.files[0]));
+$("ctSearch").addEventListener("input", renderContacts);
+$("ctAll").addEventListener("change", e => {
+  ctVisible.slice(0, 300).forEach(i => e.target.checked ? ctSelected.add(i) : ctSelected.delete(i));
+  renderContacts();
+});
+$("ctOmitDE").addEventListener("change", e => { ctOpt.omitDE = e.target.checked; persistContacts(); });
+$("ctRemember").addEventListener("change", e => { ctOpt.remember = e.target.checked; persistContacts(); toast(ctOpt.remember ? "Kontakte werden in diesem Browser gespeichert" : "Kontakte werden nicht mehr gespeichert"); });
+$("ctClear").addEventListener("click", () => { contacts = []; ctSelected.clear(); ctActive = -1; persistContacts(); renderContacts(); toast("Kontaktliste geleert"); });
+$("ctZip").addEventListener("click", async () => {
+  if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
+  const ids = [...ctSelected].filter(i => contacts[i]);
+  if (!ids.length) return;
+  const btn = $("ctZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
+  try {
+    const zip = new JSZip(), sz = currentSize(), used = new Map();
+    for (const i of ids) {
+      const e = contacts[i];
+      const { canvas } = render(state.tpl, applyEntry(e, state.tpl), sz);
+      let base = slug(e.name || e.org) || "adresse";
+      const k = (used.get(base) || 0) + 1; used.set(base, k);
+      if (k > 1) base += "-" + k;
+      zip.file(base + ".png", await toBlob(forExport(canvas)));
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    await saveFile(`${slug(TEMPLATES[state.tpl].name)}_${ids.length}-adressen_${sz.w}x${sz.h}.zip`, blob);
+  } finally { updateCtBar(); }
+});
+
+/* ---------- boot ---------- */
+buildSizeSelect(); buildTabs(); buildForm(); refresh();
+if (document.fonts) {
+  Promise.all([
+    document.fonts.load('700 40px "Archivo"'), document.fonts.load('500 40px "Archivo"'), document.fonts.load('800 40px "Archivo"'),
+    document.fonts.load('600 40px "Archivo"'), document.fonts.load('700 40px "Archivo Narrow"'), document.fonts.load('500 40px "Archivo Narrow"'),
+    document.fonts.load('600 40px "Archivo Narrow"'), document.fonts.load('700 40px "JetBrains Mono"')
+  ]).then(schedule, schedule);
+  document.fonts.ready.then(schedule);
+}
+})();
+</script>
+
+</body>
+</html>
