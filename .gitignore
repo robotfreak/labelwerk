@@ -3,3 +3,5 @@
 *.zip
 node_modules/
 .DS_Store
+last_job.tspl
+__pycache__/

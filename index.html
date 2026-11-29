@@ -131,6 +131,11 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
 .ctaddr { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .ctbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.printbox { border: 1px solid var(--accent); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.printbox .row3 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,0.8fr) minmax(0,0.9fr); gap: 8px; }
+.pstatus { font-size: 12.5px; color: var(--muted); min-height: 1em; }
+.pstatus.err { color: var(--warn); font-weight: 600; }
+.pstatus.ok { color: var(--accent); font-weight: 600; }
 .ctmore { padding: 8px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) { .btn { transition: filter .12s; } .btn:hover:not(:disabled) { filter: brightness(1.06); } }
 </style>
@@ -138,7 +143,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
 <div class="wrap">
   <header class="top">
     <h1>Label<span>werk</span></h1>
-    <p>Etiketten für den Phomemo M220 · 203 dpi · 8 Punkte pro mm · reines Schwarzweiß</p>
+    <p>Etiketten für Phomemo M220 und PM-241-BT · 203 dpi · 8 Punkte pro mm · reines Schwarzweiß</p>
   </header>
 
   <div class="grid">
@@ -161,8 +166,8 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
           </div>
         </div>
         <div class="row" id="customRow" hidden>
-          <div class="f"><label for="cw">Breite (mm)</label><input type="number" id="cw" min="10" max="80" step="1"></div>
-          <div class="f"><label for="ch">Höhe (mm)</label><input type="number" id="ch" min="8" max="200" step="1"></div>
+          <div class="f"><label for="cw">Breite (mm)</label><input type="number" id="cw" min="10" max="118" step="1"></div>
+          <div class="f"><label for="ch">Höhe (mm)</label><input type="number" id="ch" min="8" max="300" step="1"></div>
         </div>
         <div class="checks">
           <label class="check"><input type="checkbox" id="frame"> Rahmen</label>
@@ -186,7 +191,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
           <div class="ctlist" id="ctList" role="list"></div>
           <div class="ctbar">
             <label class="check"><input type="checkbox" id="ctAll"> Alle angezeigten wählen</label>
-            <button class="btn" id="ctZip" type="button" disabled>Auswahl als ZIP</button>
+            <span class="btns"><button class="btn" id="ctPrint" type="button" disabled hidden>Auswahl drucken</button><button class="btn" id="ctZip" type="button" disabled>Auswahl als ZIP</button></span>
           </div>
           <div class="checks">
             <label class="check"><input type="checkbox" id="ctOmitDE"> „Deutschland“ nicht drucken</label>
@@ -218,6 +223,18 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
       </div>
 
       <div class="panel actions">
+        <div class="printbox" id="printBox" hidden>
+          <p class="eyebrow" style="color:var(--accent)">Direktdruck</p>
+          <div class="row3">
+            <div class="f"><label for="pPrinter">Drucker</label><select id="pPrinter"></select></div>
+            <div class="f"><label for="pCopies">Kopien</label><input type="number" id="pCopies" min="1" max="100"></div>
+            <div class="f"><label for="pDensity">Schwärzung</label><input type="number" id="pDensity" min="1" max="15"></div>
+          </div>
+          <div class="btns">
+            <button class="btn primary" id="printNow" type="button">Drucken</button>
+          </div>
+          <div class="pstatus" id="printStatus" role="status"></div>
+        </div>
         <div class="btns">
           <button class="btn primary" id="savePng" type="button">PNG speichern</button>
           <button class="btn" id="copyPng" type="button">Bild kopieren</button>
@@ -230,7 +247,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
             <div class="f"><label for="sTo">bis</label><input type="number" id="sTo" min="0"></div>
           </div>
           <div class="hint" style="font-size:11.5px;color:var(--muted)"><code>###</code> wird zur laufenden Nummer, z. B. BOX-### → BOX-001. Titel und Inhalt bleiben gleich (leer lassen für Vorrats-Etiketten).</div>
-          <div class="btns"><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
+          <div class="btns"><button class="btn" id="sPrint" type="button" hidden>Serie drucken</button><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
         </div>
       </div>
 
@@ -242,6 +259,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
           <li>Bild auf die volle Labelfläche ziehen, Dithering bzw. Graustufen aus.</li>
           <li>Steht das Etikett quer zur Laufrichtung, „Export um 90° drehen“ aktivieren.</li>
         </ol>
+        <p id="helperHint" style="margin:10px 0 0">Direkt drucken ohne App: Im Labelwerk-Ordner <code>python3 print_server.py</code> starten und <code>http://localhost:8765</code> öffnen. Dann erscheint hier ein Druckknopf.</p>
       </div>
     </div>
   </div>
@@ -251,7 +269,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
 <script>
 (() => {
 const DPMM = 8; // 203 dpi
-const SIZES = ["30x20","40x20","40x30","50x20","50x25","50x30","50x40","60x30","60x40","70x40","70x50","80x40","80x50","80x60"];
+const SIZES = ["30x20","40x20","40x30","50x20","50x25","50x30","50x40","60x30","60x40","70x40","70x50","80x40","80x50","80x60","100x50","100x70","100x100","100x150"];
 const FAM = {
   sans: '"Archivo", "Helvetica Neue", Arial, sans-serif',
   narrow: '"Archivo Narrow", "Arial Narrow", Arial, sans-serif',
@@ -353,7 +371,7 @@ function currentSize(tpl = state.tpl) {
   const s = state.size[tpl];
   if (s === "custom") {
     const c = state.custom[tpl];
-    return { w: clamp(+c.w || 50, 10, 80), h: clamp(+c.h || 30, 8, 200) };
+    return { w: clamp(+c.w || 50, 10, 118), h: clamp(+c.h || 30, 8, 300) };
   }
   const [w, h] = s.split("x").map(Number);
   return { w, h };
@@ -1097,6 +1115,8 @@ function renderContacts() {
 }
 function updateCtBar() {
   const n = ctSelected.size;
+  $("ctPrint").disabled = !n;
+  $("ctPrint").textContent = n ? `Auswahl drucken (${n})` : "Auswahl drucken";
   $("ctZip").disabled = !n;
   $("ctZip").textContent = n ? `Auswahl als ZIP (${n})` : "Auswahl als ZIP";
   const shown = ctVisible.slice(0, 300);
@@ -1147,6 +1167,91 @@ $("ctZip").addEventListener("click", async () => {
     await saveFile(`${slug(TEMPLATES[state.tpl].name)}_${ids.length}-adressen_${sz.w}x${sz.h}.zip`, blob);
   } finally { updateCtBar(); }
 });
+
+/* ---------- direct printing via local helper (print_server.py) ---------- */
+const PR_KEY = "labelwerk.print.v1";
+const prOpt = { printer: "", copies: 1, density: 8 };
+try { Object.assign(prOpt, JSON.parse(localStorage.getItem(PR_KEY) || "{}")); } catch (e) {}
+function persistPr() { try { localStorage.setItem(PR_KEY, JSON.stringify(prOpt)); } catch (e) {} }
+const helperHost = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+let printerReady = false;
+function setPStatus(t, kind) { const el = $("printStatus"); el.textContent = t; el.className = "pstatus" + (kind ? " " + kind : ""); }
+async function initPrinter() {
+  if (!helperHost) return;
+  try {
+    const r = await fetch("/api/status", { headers: { "X-Labelwerk": "1" }, cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    const sel = $("pPrinter"); sel.textContent = "";
+    (j.printers || []).forEach(p => { const o = document.createElement("option"); o.value = p; o.textContent = p; sel.appendChild(o); });
+    if (!j.printers || !j.printers.length) { setPStatus("CUPS meldet keinen Drucker.", "err"); }
+    sel.value = (j.printers || []).includes(prOpt.printer) ? prOpt.printer : j.default;
+    prOpt.printer = sel.value;
+    $("pCopies").value = prOpt.copies; $("pDensity").value = prOpt.density;
+    printerReady = true;
+    $("printBox").hidden = false; $("sPrint").hidden = false; $("ctPrint").hidden = false;
+    $("helperHint").hidden = true;
+    $("savePng").classList.remove("primary");
+    setPStatus("Bereit. Die Ausgabe geht als TSPL an die gewählte CUPS-Warteschlange.");
+  } catch (e) {}
+}
+$("pPrinter").addEventListener("change", e => { prOpt.printer = e.target.value; persistPr(); });
+$("pCopies").addEventListener("input", e => { prOpt.copies = clamp(Math.round(+e.target.value || 1), 1, 100); persistPr(); });
+$("pDensity").addEventListener("input", e => { prOpt.density = clamp(Math.round(+e.target.value || 8), 1, 15); persistPr(); });
+
+function packBits(c) {
+  const w = c.width, h = c.height, wb = Math.ceil(w / 8);
+  const p = c.getContext("2d").getImageData(0, 0, w, h).data;
+  const out = new Uint8Array(wb * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (p[(y * w + x) * 4] < 128) out[y * wb + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  return { width: w, height: h, bytesPerRow: wb, bitmap: b64(out) };
+}
+function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+let printing = false;
+async function printCanvases(canvases, what) {
+  if (!printerReady || printing) return;
+  printing = true;
+  const btns = ["printNow", "sPrint", "ctPrint"].map($);
+  btns.forEach(b => b.disabled = true);
+  setPStatus(`Sende ${what} …`);
+  try {
+    const r = await fetch("/api/print", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Labelwerk": "1" },
+      body: JSON.stringify({ printer: prOpt.printer, copies: prOpt.copies, density: prOpt.density, gapMM: 2, labels: canvases.map(c => packBits(forExport(c))) })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Fehler " + r.status);
+    const n = canvases.length * prOpt.copies;
+    setPStatus(`Gedruckt: ${n} ${n === 1 ? "Label" : "Labels"}${j.job ? " · Auftrag " + j.job : ""}`, "ok");
+  } catch (e) {
+    setPStatus(e instanceof TypeError ? "Druckhelfer nicht erreichbar. Läuft print_server.py noch?" : String(e.message || e), "err");
+  } finally {
+    printing = false;
+    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar();
+  }
+}
+function seriesIds() {
+  const { pattern, from, to } = state.series;
+  const a = Math.min(from, to), b = Math.max(from, to), ids = [];
+  for (let n = a; n <= b; n++) ids.push(/#+/.test(pattern) ? pattern.replace(/#+/, m => String(n).padStart(m.length, "0")) : pattern + n);
+  return ids;
+}
+$("printNow").addEventListener("click", () => { if (lastCanvas) printCanvases([lastCanvas], "1 Label"); });
+$("sPrint").addEventListener("click", () => {
+  const ids = seriesIds();
+  if (ids.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
+  const sz = currentSize();
+  printCanvases(ids.map(id => render("box", Object.assign({}, state.data.box, { id }), sz).canvas), `${ids.length} Labels`);
+});
+$("ctPrint").addEventListener("click", () => {
+  const ids = [...ctSelected].filter(i => contacts[i]);
+  if (!ids.length) return;
+  const sz = currentSize();
+  printCanvases(ids.map(i => render(state.tpl, applyEntry(contacts[i], state.tpl), sz).canvas), `${ids.length} Labels`);
+});
+initPrinter();
 
 /* ---------- boot ---------- */
 buildSizeSelect(); buildTabs(); buildForm(); refresh();
