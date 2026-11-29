@@ -246,7 +246,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
             <div class="f"><label for="sFrom">von</label><input type="number" id="sFrom" min="0"></div>
             <div class="f"><label for="sTo">bis</label><input type="number" id="sTo" min="0"></div>
           </div>
-          <div class="hint" style="font-size:11.5px;color:var(--muted)"><code>###</code> wird zur laufenden Nummer, z. B. BOX-### → BOX-001. Titel und Inhalt bleiben gleich (leer lassen für Vorrats-Etiketten).</div>
+          <div class="hint" style="font-size:11.5px;color:var(--muted)"><code>###</code> wird zur laufenden Nummer, z. B. SAM### → SAM001, EUR### → EUR001. Titel und Inhalt bleiben gleich (leer lassen für Vorrats-Etiketten).</div>
           <div class="btns"><button class="btn" id="sPrint" type="button" hidden>Serie drucken</button><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
         </div>
       </div>
@@ -293,12 +293,22 @@ const TEMPLATES = {
   box: {
     name: "Lagerbox", size: "50x30", series: true,
     fields: [
-      { id: "id", label: "Box-ID", def: "BOX-014", mono: true },
+      { id: "boxType", label: "Boxtyp", type: "select", options: ["IKEA Samla (SAM)", "Eurobox (EUR)", "Andere"], def: "IKEA Samla (SAM)", half: true,
+        hint: "Setzt das Kürzel vor der Nummer, auch im Serienmuster.",
+        onChange: d => {
+          const m = /\(([A-Z]+)\)/.exec(d.boxType || "");
+          if (!m) return;
+          const num = (String(d.id || "").match(/\d+$/) || ["001"])[0];
+          d.id = m[1] + num;
+          const hashes = (String(state.series.pattern).match(/#+/) || ["###"])[0];
+          state.series.pattern = m[1] + hashes;
+        } },
+      { id: "id", label: "Box-ID", def: "SAM014", mono: true, half: true },
       { id: "title", label: "Titel", def: "Elektronik Kleinteile" },
       { id: "items", label: "Inhalt", type: "textarea", def: "Widerstände ¼ W\nKeramik-Kondensatoren\nJST-XH Stecker" },
       { id: "loc", label: "Standort", def: "Regal B · Fach 3" },
       { id: "qr", label: "QR-Code", type: "check", def: true },
-      { id: "qrData", label: "QR-Inhalt", def: "{id}", mono: true, hint: "{id} wird durch die Box-ID ersetzt, z. B. https://inventar.lan/box/{id}", when: d => d.qr }
+      { id: "qrData", label: "QR-Inhalt", def: "loc_id:{id}", mono: true, hint: "{id} wird durch die Box-ID ersetzt, z. B. loc_id:SAM014", when: d => d.qr }
     ]
   },
   ship: {
@@ -348,20 +358,29 @@ const STORE_KEY = "labelwerk.v1";
 function defaults(tpl) { const o = {}; TEMPLATES[tpl].fields.forEach(f => o[f.id] = f.def); return o; }
 let state = {
   tpl: "box", data: {}, size: {}, custom: {}, margin: 1.5, frame: false, rotate: false,
-  series: { pattern: "BOX-###", from: 1, to: 12 }
+  series: { pattern: "SAM###", from: 1, to: 12 }
 };
+// frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
+const OLD_DEFAULTS = { box: { id: "BOX-014", qrData: "{id}" } };
 Object.keys(TEMPLATES).forEach(k => { state.data[k] = defaults(k); state.size[k] = TEMPLATES[k].size; state.custom[k] = { w: 50, h: 30 }; });
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
   if (saved && typeof saved === "object") {
     for (const k of Object.keys(TEMPLATES)) {
-      if (saved.data && saved.data[k]) state.data[k] = Object.assign(defaults(k), saved.data[k]);
+      if (saved.data && saved.data[k]) {
+        const sd = Object.assign({}, saved.data[k]), od = OLD_DEFAULTS[k] || {};
+        for (const f of Object.keys(od)) if (sd[f] === od[f]) delete sd[f];
+        state.data[k] = Object.assign(defaults(k), sd);
+      }
       if (saved.size && saved.size[k]) state.size[k] = saved.size[k];
       if (saved.custom && saved.custom[k]) state.custom[k] = saved.custom[k];
     }
     if (TEMPLATES[saved.tpl]) state.tpl = saved.tpl;
     ["margin", "frame", "rotate"].forEach(k => { if (k in saved) state[k] = saved[k]; });
-    if (saved.series) Object.assign(state.series, saved.series);
+    if (saved.series) {
+      Object.assign(state.series, saved.series);
+      if (state.series.pattern === "BOX-###") state.series.pattern = "SAM###";
+    }
   }
 } catch (e) {}
 let saveTimer;
@@ -837,7 +856,11 @@ function buildForm() {
         if (f.mono) inp.classList.add("mono");
         inp.autocomplete = "off"; inp.spellcheck = false;
         inp.addEventListener("input", () => { data[f.id] = inp.value; updateVis(); schedule(); });
-        inp.addEventListener("change", () => { data[f.id] = inp.value; updateVis(); schedule(); });
+        inp.addEventListener("change", () => {
+          data[f.id] = inp.value;
+          if (f.onChange) { f.onChange(data); buildForm(); schedule(); return; }
+          updateVis(); schedule();
+        });
         el.prepend(lab); el.appendChild(inp);
       }
       if (f.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = f.hint; el.appendChild(h); }
