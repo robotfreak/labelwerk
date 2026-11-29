@@ -1,0 +1,60 @@
+# Labelwerk
+
+Label-Generator für Phomemo-Etikettendrucker. Gehört zur Lagerverwaltung `robotfreak/inventory`
+(lokal `~/work/inventory`), siehe Abschnitt Kopplung.
+
+## Aufbau
+
+- `index.html`: die ganze App, eine Datei ohne Build-Schritt. Bibliotheken (qrcode-generator,
+  JsBarcode, JSZip) und Schriften kommen von cdnjs bzw. Google Fonts.
+  - Vorlagen stehen in `TEMPLATES` (Felder) und `DRAW` (Zeichnen auf Canvas).
+  - Gerendert wird mit 8 Punkten/mm (203 dpi), danach harte Schwelle auf reines Schwarzweiß.
+  - Zustand liegt in `localStorage` (`labelwerk.v1`). Werden Vorgaben geändert, alte Werte in
+    `OLD_DEFAULTS` eintragen, damit unverändert gespeicherte alte Vorgaben umgestellt werden.
+- `print_server.py`: lokaler Druckhelfer, nur Python-Standardbibliothek. Liefert `index.html` aus,
+  `/api/status`, `/api/print` (TSPL über CUPS) und `/api/inventory/locations` (Proxy zur
+  Lagerverwaltung).
+- `test/`: Node-Test für die vCard/CSV-Parser; sie werden direkt aus `index.html` geladen.
+
+Es gibt zusätzlich ein veröffentlichtes Claude-Artifact mit derselben Seite. Es ist eine Kopie
+und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
+
+## Drucker
+
+- Phomemo **PM-241-BT** per USB, CUPS-Raw-Warteschlange `PM241_raw`
+  (`usb:///PM-241-BT?serial=…`). Die Warteschlange `PM-241-BT` hat einen falschen
+  HP-DesignJet-Treiber und ist nicht zu benutzen.
+- Der Drucker spricht **TSPL**. Im `BITMAP`-Befehl ist **0 = Schwarz**, deshalb invertiert
+  `print_server.py` standardmäßig (`--no-invert` schaltet das ab). Labelwerk selbst packt
+  Bits mit 1 = Schwarz.
+- Früher: Phomemo M220 (bis 80 mm breit), gedruckt über die Phomemo-App als PNG.
+
+## Kopplung mit der Lagerverwaltung
+
+- QR-Code für Lagerorte: `inv_loc:{dbid}` (`{dbid}` = `locations.id`). Der Scanner der
+  Lagerverwaltung erkennt nur `inv_loc:` und `loc:`, nicht `loc_id:`.
+- Bezeichnung (`id`, z. B. `EUR014`, `SAM003`) und Datenbank-ID (`dbid`) sind verschiedene Werte.
+  Boxtypen: `SAM` = IKEA Samla, `EUR` = Eurobox.
+- Labelwerk übernimmt Felder aus Link-Parametern, z. B.
+  `/?tpl=box&id=EUR014&dbid=42&title=…&items=…&loc=…&size=50x30`. Die Lagerverwaltung erzeugt
+  solche Links unter `/labelwerk/<id>`.
+- Mit `--inventory https://raspi500.local:5000` holt der Druckserver `/api/locations`.
+  Der Raspi hat ein selbst signiertes Zertifikat: `--inventory-cert cert.pem` oder
+  `--inventory-insecure`.
+- Ändert sich das JSON von `/api/locations` (Felder `id`, `name`, `description`, `full_path`,
+  `parent_path`, `item_count`, `items`), muss `locToData()` in `index.html` mitziehen.
+
+## Prüfen
+
+```bash
+node test/parsers.test.js
+python3 -m py_compile print_server.py
+python3 print_server.py --port 8770 --dry-run   # schreibt last_job.tspl statt zu drucken
+```
+
+Ein echter Testdruck kostet ein Etikett: vorher fragen.
+
+## Sonstiges
+
+- Das Repo ist öffentlich. Kontaktexporte (`*.vcf`, `*.csv`) und ZIPs sind in `.gitignore`.
+- Commit-Nachrichten auf Deutsch.
