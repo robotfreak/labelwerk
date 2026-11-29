@@ -18,7 +18,10 @@ import argparse
 import base64
 import json
 import re
+import os
+import ssl
 import subprocess
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -106,11 +109,39 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(403, {"error": "Nicht erlaubt"})
             printers = list_printers()
             default = ARGS.printer if ARGS.printer in printers else (printers[0] if printers else "")
-            return self._json(200, {"ok": True, "printers": printers, "default": default})
+            return self._json(200, {"ok": True, "printers": printers, "default": default,
+                                    "inventory": ARGS.inventory or ""})
+        if self.path.startswith("/api/inventory/locations"):
+            if not self._api_ok():
+                return self._json(403, {"error": "Nicht erlaubt"})
+            return self._inventory_locations()
         if self.path in ("/", "/index.html") or self.path.startswith("/?"):
             self.path = "/index.html"
             return super().do_GET()
         self.send_error(404)
+
+    def _inventory_locations(self):
+        """Holt die Lagerorte von der Lagerverwaltung (vermeidet CORS und Zertifikatsfragen im Browser)."""
+        if not ARGS.inventory:
+            return self._json(404, {"error": "Keine Lagerverwaltung eingestellt (--inventory URL)"})
+        url = ARGS.inventory.rstrip("/") + "/api/locations"
+        ctx = ssl.create_default_context()
+        if ARGS.inventory_cert:
+            ctx = ssl.create_default_context(cafile=ARGS.inventory_cert)
+            ctx.check_hostname = False  # selbst signierte Zertifikate tragen oft nicht den .local-Namen
+        elif ARGS.inventory_insecure:
+            ctx = ssl._create_unverified_context()
+        try:
+            with urllib.request.urlopen(url, context=ctx, timeout=10) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            if not isinstance(data, list):
+                raise ValueError("Antwort ist keine Liste")
+        except ssl.SSLError as e:
+            return self._json(502, {"error": f"Zertifikat der Lagerverwaltung wird nicht akzeptiert ({e.reason}). "
+                                             "Starte mit --inventory-cert cert.pem oder --inventory-insecure."})
+        except Exception as e:
+            return self._json(502, {"error": f"Lagerverwaltung nicht erreichbar: {e}"})
+        return self._json(200, data)
 
     def do_POST(self):
         if self.path != "/api/print":
@@ -158,10 +189,18 @@ def main():
     # Der PM-241-BT erwartet im TSPL-BITMAP 0 = Schwarz, 1 = Weiß. Labelwerk sendet 1 = Schwarz,
     # deshalb wird standardmäßig invertiert.
     p.add_argument("--no-invert", action="store_true", help="Nicht invertieren (für Drucker, bei denen 1 = Schwarz ist)")
+    p.add_argument("--inventory", default=os.getenv("LABELWERK_INVENTORY", ""),
+                   help="Adresse der Lagerverwaltung, z. B. https://raspi500.local:5000 (oder LABELWERK_INVENTORY)")
+    p.add_argument("--inventory-cert", default=os.getenv("LABELWERK_INVENTORY_CERT", ""),
+                   help="Zertifikat (cert.pem) der Lagerverwaltung, dem vertraut werden soll")
+    p.add_argument("--inventory-insecure", action="store_true",
+                   help="Zertifikat der Lagerverwaltung nicht prüfen (nur im eigenen Netz)")
     p.add_argument("--dry-run", action="store_true", help="Nicht drucken, TSPL-Auftrag nach last_job.tspl schreiben")
     ARGS = p.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", ARGS.port), Handler)
     print(f"Labelwerk läuft auf http://localhost:{ARGS.port}  (Drucker: {ARGS.printer}, Strg-C beendet)")
+    if ARGS.inventory:
+        print(f"Lagerverwaltung: {ARGS.inventory}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

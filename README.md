@@ -49,6 +49,26 @@ PM-241-BT im Bitmap 0 als Schwarz erwartet; für Drucker mit 1 = Schwarz),
 Der Helfer lauscht nur auf 127.0.0.1 und nimmt Druckaufträge nur von localhost-Seiten mit eigenem
 Header an, damit fremde Webseiten nicht drucken können.
 
+## Anbindung an die Lagerverwaltung (robotfreak/inventory)
+
+- **Link aus der Lagerverwaltung:** Im Label-Menü eines Lagerorts öffnet „In Labelwerk öffnen“
+  Labelwerk mit Bezeichnung, Datenbank-ID, Beschreibung, Artikeln und übergeordnetem Ort.
+  Labelwerk versteht dafür Links wie `/?tpl=box&id=EUR014&dbid=42&title=…&items=…&loc=…`
+  (jedes Feld einer Vorlage lässt sich so vorbelegen, dazu `size=50x30`).
+- **Ortsliste in Labelwerk:** Mit `--inventory` holt der Druckserver alle Lagerorte von
+  `/api/locations` der Lagerverwaltung. Labelwerk zeigt sie bei der Vorlage „Lagerbox“ als
+  durchsuchbare Liste zum Übernehmen, Drucken oder als ZIP.
+
+  ```bash
+  python3 print_server.py --inventory https://raspi500.local:5000 --inventory-insecure
+  ```
+
+  Statt `--inventory-insecure` kann mit `--inventory-cert cert.pem` dem Zertifikat des Raspi
+  vertraut werden. Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_INVENTORY_CERT`.
+
+Der QR-Code enthält standardmäßig `inv_loc:{dbid}`, das Format, das der Scanner der
+Lagerverwaltung erkennt.
+
 ## Tests
 
 ```bash

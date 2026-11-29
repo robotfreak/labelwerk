@@ -200,6 +200,22 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
         </div>
       </div>
 
+      <div class="section" id="invSec" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <p class="eyebrow" id="invTitle">Lagerverwaltung</p>
+          <button class="linkbtn" id="invReload" type="button">Neu laden</button>
+        </div>
+        <div class="pstatus" id="invMsg" role="status"></div>
+        <div id="invListWrap" style="display:flex;flex-direction:column;gap:10px" hidden>
+          <input type="text" id="invSearch" placeholder="Bezeichnung, Ort oder Beschreibung suchen" autocomplete="off" aria-label="Lagerorte durchsuchen">
+          <div class="ctlist" id="invList" role="list"></div>
+          <div class="ctbar">
+            <label class="check"><input type="checkbox" id="invAll"> Alle angezeigten wählen</label>
+            <span class="btns"><button class="btn" id="invPrint" type="button" disabled>Auswahl drucken</button><button class="btn" id="invZip" type="button" disabled>Auswahl als ZIP</button></span>
+          </div>
+        </div>
+      </div>
+
       <div class="section">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <p class="eyebrow" id="fieldsTitle">Inhalt</p>
@@ -311,7 +327,7 @@ const TEMPLATES = {
       { id: "items", label: "Inhalt", type: "textarea", def: "Widerstände ¼ W\nKeramik-Kondensatoren\nJST-XH Stecker" },
       { id: "loc", label: "Standort", def: "Regal B · Fach 3" },
       { id: "qr", label: "QR-Code", type: "check", def: true },
-      { id: "qrData", label: "QR-Inhalt", def: "loc_id:{dbid}", mono: true, hint: "{dbid} = Datenbank-ID, {id} = Bezeichnung. Beispiel: loc_id:{dbid} → loc_id:42", when: d => d.qr }
+      { id: "qrData", label: "QR-Inhalt", def: "inv_loc:{dbid}", mono: true, hint: "{dbid} = Datenbank-ID, {id} = Bezeichnung. inv_loc:{dbid} → inv_loc:42 (so liest es der Scanner der Lagerverwaltung)", when: d => d.qr }
     ]
   },
   ship: {
@@ -364,7 +380,7 @@ let state = {
   series: { pattern: "SAM###", from: 1, to: 12 }
 };
 // frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
-const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}"] } };
+const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}", "loc_id:{dbid}"] } };
 Object.keys(TEMPLATES).forEach(k => { state.data[k] = defaults(k); state.size[k] = TEMPLATES[k].size; state.custom[k] = { w: 50, h: 30 }; });
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -806,6 +822,7 @@ function syncGlobal() {
   $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
   $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
   $("sDbFrom").value = state.series.dbFrom || ""; $("sList").value = state.series.list || "";
+  renderInventory();
   renderContacts();
 }
 function buildForm() {
@@ -1237,6 +1254,8 @@ async function initPrinter() {
     prOpt.printer = sel.value;
     $("pCopies").value = prOpt.copies; $("pDensity").value = prOpt.density;
     printerReady = true;
+    invUrl = j.inventory || "";
+    renderInventory();
     $("printBox").hidden = false; $("sPrint").hidden = false; $("ctPrint").hidden = false;
     $("helperHint").hidden = true;
     $("savePng").classList.remove("primary");
@@ -1261,7 +1280,7 @@ let printing = false;
 async function printCanvases(canvases, what) {
   if (!printerReady || printing) return;
   printing = true;
-  const btns = ["printNow", "sPrint", "ctPrint"].map($);
+  const btns = ["printNow", "sPrint", "ctPrint", "invPrint"].map($);
   btns.forEach(b => b.disabled = true);
   setPStatus(`Sende ${what} …`);
   try {
@@ -1277,7 +1296,7 @@ async function printCanvases(canvases, what) {
     setPStatus(e instanceof TypeError ? "Druckhelfer nicht erreichbar. Läuft print_server.py noch?" : String(e.message || e), "err");
   } finally {
     printing = false;
-    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar();
+    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar(); updateInvBar();
   }
 }
 $("printNow").addEventListener("click", () => { if (lastCanvas) printCanvases([lastCanvas], "1 Label"); });
@@ -1296,7 +1315,136 @@ $("ctPrint").addEventListener("click", () => {
 });
 initPrinter();
 
+/* ---------- Lagerverwaltung (über print_server.py) ---------- */
+let invUrl = "", invLocs = [], invLoaded = false, invLoading = false, invVisible = [], invActive = -1;
+const invSel = new Set();
+function boxTypeFor(name) {
+  const m = /^(SAM|EUR)/i.exec(name || "");
+  return m ? (m[1].toUpperCase() === "SAM" ? "IKEA Samla (SAM)" : "Eurobox (EUR)") : "Andere";
+}
+function locToData(l) {
+  return Object.assign({}, state.data.box, {
+    id: String(l.name || ""), dbid: String(l.id ?? ""), title: String(l.description || ""),
+    items: (Array.isArray(l.items) ? l.items : []).slice(0, 12).map(String).join("\n"),
+    loc: String(l.parent_path || ""), boxType: boxTypeFor(l.name)
+  });
+}
+function setInvMsg(t, kind) { const el = $("invMsg"); el.textContent = t; el.className = "pstatus" + (kind ? " " + kind : ""); }
+async function loadInventory() {
+  if (invLoading) return;
+  invLoading = true; setInvMsg("Lade Lagerorte …");
+  try {
+    const r = await fetch("/api/inventory/locations", { headers: { "X-Labelwerk": "1" }, cache: "no-store" });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((j && j.error) || "Fehler " + r.status);
+    invLocs = Array.isArray(j) ? j : []; invSel.clear(); invActive = -1;
+    setInvMsg(invLocs.length ? "" : "Die Lagerverwaltung hat noch keine Lagerorte.");
+  } catch (e) {
+    setInvMsg(e instanceof TypeError ? "Druckhelfer nicht erreichbar." : String(e.message || e), "err");
+  } finally { invLoaded = true; invLoading = false; renderInventory(); }
+}
+function renderInventory() {
+  const show = !!invUrl && state.tpl === "box";
+  $("invSec").hidden = !show;
+  if (!show) return;
+  if (!invLoaded) { loadInventory(); return; }
+  $("invListWrap").hidden = !invLocs.length;
+  $("invTitle").textContent = invLocs.length ? `Lagerverwaltung · ${invLocs.length} Orte` : "Lagerverwaltung";
+  const q = $("invSearch").value.trim().toLowerCase();
+  invVisible = invLocs.map((l, i) => i).filter(i => {
+    if (!q) return true;
+    const l = invLocs[i];
+    return [l.name, l.full_path, l.description, l.id].join(" ").toLowerCase().includes(q);
+  });
+  const list = $("invList"); list.textContent = "";
+  for (const i of invVisible.slice(0, 300)) {
+    const l = invLocs[i];
+    const row = document.createElement("div"); row.className = "ctrow" + (i === invActive ? " active" : ""); row.setAttribute("role", "listitem");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "inv-" + i; cb.checked = invSel.has(i);
+    cb.setAttribute("aria-label", String(l.name) + " auswählen");
+    cb.addEventListener("change", () => { cb.checked ? invSel.add(i) : invSel.delete(i); updateInvBar(); });
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "ctpick"; btn.title = "Ins Label übernehmen";
+    const nm = document.createElement("span"); nm.className = "ctname";
+    const st = document.createElement("strong"); st.textContent = String(l.name || "Ohne Namen"); nm.appendChild(st);
+    const chip = document.createElement("span"); chip.className = "chip"; chip.textContent = "ID " + l.id; nm.appendChild(chip);
+    const sub = document.createElement("span"); sub.className = "ctaddr";
+    sub.textContent = [l.description, l.parent_path, (l.item_count || 0) + " Teile"].filter(Boolean).join(" · ");
+    btn.append(nm, sub);
+    btn.addEventListener("click", () => {
+      state.data.box = locToData(l); invActive = i;
+      buildForm(); schedule(); toast("Übernommen: " + l.name);
+    });
+    row.append(cb, btn); list.appendChild(row);
+  }
+  if (invVisible.length > 300 || !invVisible.length) {
+    const m = document.createElement("div"); m.className = "ctmore";
+    m.textContent = invVisible.length ? `${invVisible.length - 300} weitere Treffer. Suche eingrenzen.` : "Keine Treffer.";
+    list.appendChild(m);
+  }
+  updateInvBar();
+}
+function updateInvBar() {
+  const n = invSel.size;
+  $("invPrint").hidden = !printerReady;
+  $("invPrint").disabled = !n || printing;
+  $("invPrint").textContent = n ? `Auswahl drucken (${n})` : "Auswahl drucken";
+  $("invZip").disabled = !n;
+  $("invZip").textContent = n ? `Auswahl als ZIP (${n})` : "Auswahl als ZIP";
+  const shown = invVisible.slice(0, 300);
+  $("invAll").checked = shown.length > 0 && shown.every(i => invSel.has(i));
+}
+$("invReload").addEventListener("click", () => { invLoaded = false; loadInventory(); });
+$("invSearch").addEventListener("input", renderInventory);
+$("invAll").addEventListener("change", e => {
+  invVisible.slice(0, 300).forEach(i => e.target.checked ? invSel.add(i) : invSel.delete(i));
+  renderInventory();
+});
+function invSelected() { return [...invSel].filter(i => invLocs[i]).map(i => invLocs[i]); }
+$("invPrint").addEventListener("click", () => {
+  const locs = invSelected(); if (!locs.length) return;
+  const sz = currentSize();
+  printCanvases(locs.map(l => render("box", locToData(l), sz).canvas), `${locs.length} Labels`);
+});
+$("invZip").addEventListener("click", async () => {
+  const locs = invSelected(); if (!locs.length) return;
+  if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
+  const btn = $("invZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
+  try {
+    const zip = new JSZip(), sz = currentSize(), used = new Map();
+    for (const l of locs) {
+      const { canvas } = render("box", locToData(l), sz);
+      let base = slug(l.name) || "ort-" + l.id;
+      const c = (used.get(base) || 0) + 1; used.set(base, c);
+      if (c > 1) base += "-" + c;
+      zip.file(base + ".png", await toBlob(forExport(canvas)));
+    }
+    await saveFile(`lagerorte_${locs.length}_${sz.w}x${sz.h}.zip`, await zip.generateAsync({ type: "blob" }));
+  } finally { updateInvBar(); }
+});
+
+/* ---------- Vorbelegung per Link, z. B. ?tpl=box&id=EUR014&dbid=42 ---------- */
+function applyUrlParams() {
+  let q;
+  try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  if (![...q.keys()].length) return;
+  const tpl = q.get("tpl");
+  if (tpl && TEMPLATES[tpl]) state.tpl = tpl;
+  const d = state.data[state.tpl];
+  let n = 0;
+  for (const f of TEMPLATES[state.tpl].fields) {
+    if (!q.has(f.id)) continue;
+    const v = q.get(f.id);
+    d[f.id] = f.type === "check" ? /^(1|true|ja|on)$/i.test(v) : v;
+    n++;
+  }
+  if (state.tpl === "box" && q.has("id") && !q.has("boxType")) d.boxType = boxTypeFor(d.id);
+  if (q.has("size") && SIZES.includes(q.get("size"))) state.size[state.tpl] = q.get("size");
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  if (n) setTimeout(() => toast("Label aus dem Link übernommen"), 400);
+}
+
 /* ---------- boot ---------- */
+applyUrlParams();
 buildSizeSelect(); buildTabs(); buildForm(); refresh();
 if (document.fonts) {
   Promise.all([
