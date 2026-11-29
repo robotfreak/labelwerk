@@ -44,6 +44,20 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 - Ändert sich das JSON von `/api/locations` (Felder `id`, `name`, `description`, `full_path`,
   `parent_path`, `item_count`, `items`), muss `locToData()` in `index.html` mitziehen.
 
+## Kopplung mit dem Makerspace-Logger
+
+`robotfreak/makerspace-logger` (lokal `~/work/makerspace-logger`), läuft unter
+`http://raspi500.local:8080`, verwaltet u. a. Filamentspulen mit NFC-Tags.
+
+- Der Druckserver holt mit `--logger URL` die Spulen von `/api/v1/filaments`
+  (Felder `id`, `tag_uid`, `brand`, `material`, `color_name`, `color_hex`, `nozzle_temp_c`,
+  `bed_temp_c`, `spool_weight_g`, `remaining_g`, `diameter_mm`, `is_active` …). Abbildung auf die
+  Vorlage in `filToData()`.
+- Der Logger leitet unter `/labelwerk/filament/<id>` mit vorbelegtem Filament-Label weiter
+  (Knopf „🏷 Label“ in der Filamentliste).
+- QR-Vorgabe für Spulen: `filament:{fid}` (`{tag}` = NFC-Tag). Wird noch von nichts gelesen.
+- Beide Listen (Lagerorte, Spulen) laufen über `makeSourceList()` in `index.html`.
+
 ## Prüfen
 
 ```bash

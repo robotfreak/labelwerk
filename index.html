@@ -216,6 +216,22 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
         </div>
       </div>
 
+      <div class="section" id="flmSec" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <p class="eyebrow" id="flmTitle">Makerspace-Logger</p>
+          <button class="linkbtn" id="flmReload" type="button">Neu laden</button>
+        </div>
+        <div class="pstatus" id="flmMsg" role="status"></div>
+        <div id="flmListWrap" style="display:flex;flex-direction:column;gap:10px" hidden>
+          <input type="text" id="flmSearch" placeholder="Hersteller, Material, Farbe oder Tag suchen" autocomplete="off" aria-label="Spulen durchsuchen">
+          <div class="ctlist" id="flmList" role="list"></div>
+          <div class="ctbar">
+            <label class="check"><input type="checkbox" id="flmAll"> Alle angezeigten wählen</label>
+            <span class="btns"><button class="btn" id="flmPrint" type="button" disabled>Auswahl drucken</button><button class="btn" id="flmZip" type="button" disabled>Auswahl als ZIP</button></span>
+          </div>
+        </div>
+      </div>
+
       <div class="section">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <p class="eyebrow" id="fieldsTitle">Inhalt</p>
@@ -356,8 +372,10 @@ const TEMPLATES = {
       { id: "bed", label: "Bett °C", def: "80–90", half: true },
       { id: "drying", label: "Trocknen", def: "65 °C · 4 h", half: true },
       { id: "opened", label: "Geöffnet am", type: "date", def: todayISO, half: true },
+      { id: "fid", label: "Spulen-ID (Logger)", def: "", mono: true, half: true },
+      { id: "tag", label: "NFC-Tag", def: "", mono: true, half: true },
       { id: "qr", label: "QR-Code", type: "check", def: false },
-      { id: "qrData", label: "QR-Inhalt", def: "", mono: true, hint: "z. B. Link auf die Spule in Spoolman", when: d => d.qr }
+      { id: "qrData", label: "QR-Inhalt", def: "filament:{fid}", mono: true, hint: "{fid} = Spulen-ID, {tag} = NFC-Tag. Oder ein Link, z. B. auf die Spule in Spoolman.", when: d => d.qr }
     ]
   },
   free: {
@@ -380,7 +398,7 @@ let state = {
   series: { pattern: "SAM###", from: 1, to: 12 }
 };
 // frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
-const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}", "loc_id:{dbid}"] } };
+const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}", "loc_id:{dbid}"] }, filament: { qrData: [""] } };
 Object.keys(TEMPLATES).forEach(k => { state.data[k] = defaults(k); state.size[k] = TEMPLATES[k].size; state.custom[k] = { w: 50, h: 30 }; });
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -662,7 +680,10 @@ const DRAW = {
     const gap = Math.round(1.3 * DPMM);
     if (d.qr && d.qrData && d.qrData.trim()) {
       const s = Math.min(h, w * 0.3);
-      drawQR(ctx, d.qrData, x + w - s, y + (h - s) / 2, s, warn);
+      if ((d.qrData.includes("{fid}") && !String(d.fid || "").trim()) || (d.qrData.includes("{tag}") && !String(d.tag || "").trim()))
+        warn("Spulen-ID bzw. NFC-Tag fehlt, der QR-Code wäre unvollständig.");
+      const qd = d.qrData.split("{fid}").join(String(d.fid || "").trim()).split("{tag}").join(String(d.tag || "").trim());
+      drawQR(ctx, qd, x + w - s, y + (h - s) / 2, s, warn);
       w -= s + gap;
     }
     // material block
@@ -822,7 +843,7 @@ function syncGlobal() {
   $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
   $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
   $("sDbFrom").value = state.series.dbFrom || ""; $("sList").value = state.series.list || "";
-  renderInventory();
+  renderSources();
   renderContacts();
 }
 function buildForm() {
@@ -1254,8 +1275,7 @@ async function initPrinter() {
     prOpt.printer = sel.value;
     $("pCopies").value = prOpt.copies; $("pDensity").value = prOpt.density;
     printerReady = true;
-    invUrl = j.inventory || "";
-    renderInventory();
+    invList.setUrl(j.inventory); flmList.setUrl(j.logger);
     $("printBox").hidden = false; $("sPrint").hidden = false; $("ctPrint").hidden = false;
     $("helperHint").hidden = true;
     $("savePng").classList.remove("primary");
@@ -1280,7 +1300,7 @@ let printing = false;
 async function printCanvases(canvases, what) {
   if (!printerReady || printing) return;
   printing = true;
-  const btns = ["printNow", "sPrint", "ctPrint", "invPrint"].map($);
+  const btns = ["printNow", "sPrint", "ctPrint", "invPrint", "flmPrint"].map($);
   btns.forEach(b => b.disabled = true);
   setPStatus(`Sende ${what} …`);
   try {
@@ -1296,7 +1316,7 @@ async function printCanvases(canvases, what) {
     setPStatus(e instanceof TypeError ? "Druckhelfer nicht erreichbar. Läuft print_server.py noch?" : String(e.message || e), "err");
   } finally {
     printing = false;
-    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar(); updateInvBar();
+    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar(); invList.bar(); flmList.bar();
   }
 }
 $("printNow").addEventListener("click", () => { if (lastCanvas) printCanvases([lastCanvas], "1 Label"); });
@@ -1315,9 +1335,7 @@ $("ctPrint").addEventListener("click", () => {
 });
 initPrinter();
 
-/* ---------- Lagerverwaltung (über print_server.py) ---------- */
-let invUrl = "", invLocs = [], invLoaded = false, invLoading = false, invVisible = [], invActive = -1;
-const invSel = new Set();
+/* ---------- Listen aus anderen Diensten (über print_server.py) ---------- */
 function boxTypeFor(name) {
   const m = /^(SAM|EUR)/i.exec(name || "");
   return m ? (m[1].toUpperCase() === "SAM" ? "IKEA Samla (SAM)" : "Eurobox (EUR)") : "Andere";
@@ -1329,98 +1347,134 @@ function locToData(l) {
     loc: String(l.parent_path || ""), boxType: boxTypeFor(l.name)
   });
 }
-function setInvMsg(t, kind) { const el = $("invMsg"); el.textContent = t; el.className = "pstatus" + (kind ? " " + kind : ""); }
-async function loadInventory() {
-  if (invLoading) return;
-  invLoading = true; setInvMsg("Lade Lagerorte …");
-  try {
-    const r = await fetch("/api/inventory/locations", { headers: { "X-Labelwerk": "1" }, cache: "no-store" });
-    const j = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((j && j.error) || "Fehler " + r.status);
-    invLocs = Array.isArray(j) ? j : []; invSel.clear(); invActive = -1;
-    setInvMsg(invLocs.length ? "" : "Die Lagerverwaltung hat noch keine Lagerorte.");
-  } catch (e) {
-    setInvMsg(e instanceof TypeError ? "Druckhelfer nicht erreichbar." : String(e.message || e), "err");
-  } finally { invLoaded = true; invLoading = false; renderInventory(); }
+function fmtSpoolWeight(g) {
+  g = Number(g) || 0;
+  if (!g) return "";
+  return g >= 1000 ? String(g / 1000).replace(".", ",") + " kg" : g + " g";
 }
-function renderInventory() {
-  const show = !!invUrl && state.tpl === "box";
-  $("invSec").hidden = !show;
-  if (!show) return;
-  if (!invLoaded) { loadInventory(); return; }
-  $("invListWrap").hidden = !invLocs.length;
-  $("invTitle").textContent = invLocs.length ? `Lagerverwaltung · ${invLocs.length} Orte` : "Lagerverwaltung";
-  const q = $("invSearch").value.trim().toLowerCase();
-  invVisible = invLocs.map((l, i) => i).filter(i => {
-    if (!q) return true;
-    const l = invLocs[i];
-    return [l.name, l.full_path, l.description, l.id].join(" ").toLowerCase().includes(q);
+function filToData(f) {
+  const d = Object.assign({}, state.data.filament, {
+    material: String(f.material || ""), brand: String(f.brand || ""), color: String(f.color_name || ""),
+    dia: Math.abs((Number(f.diameter_mm) || 1.75) - 2.85) < 0.1 ? "2,85 mm" : "1,75 mm",
+    weight: fmtSpoolWeight(f.spool_weight_g),
+    nozzle: f.nozzle_temp_c ? String(f.nozzle_temp_c) : "", bed: f.bed_temp_c ? String(f.bed_temp_c) : "",
+    fid: String(f.id ?? ""), tag: String(f.tag_uid || ""),
+    drying: ""  // kennt der Logger nicht; Vorgabe der vorigen Spule wäre falsch
   });
-  const list = $("invList"); list.textContent = "";
-  for (const i of invVisible.slice(0, 300)) {
-    const l = invLocs[i];
-    const row = document.createElement("div"); row.className = "ctrow" + (i === invActive ? " active" : ""); row.setAttribute("role", "listitem");
-    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "inv-" + i; cb.checked = invSel.has(i);
-    cb.setAttribute("aria-label", String(l.name) + " auswählen");
-    cb.addEventListener("change", () => { cb.checked ? invSel.add(i) : invSel.delete(i); updateInvBar(); });
-    const btn = document.createElement("button"); btn.type = "button"; btn.className = "ctpick"; btn.title = "Ins Label übernehmen";
-    const nm = document.createElement("span"); nm.className = "ctname";
-    const st = document.createElement("strong"); st.textContent = String(l.name || "Ohne Namen"); nm.appendChild(st);
-    const chip = document.createElement("span"); chip.className = "chip"; chip.textContent = "ID " + l.id; nm.appendChild(chip);
-    const sub = document.createElement("span"); sub.className = "ctaddr";
-    sub.textContent = [l.description, l.parent_path, (l.item_count || 0) + " Teile"].filter(Boolean).join(" · ");
-    btn.append(nm, sub);
-    btn.addEventListener("click", () => {
-      state.data.box = locToData(l); invActive = i;
-      buildForm(); schedule(); toast("Übernommen: " + l.name);
-    });
-    row.append(cb, btn); list.appendChild(row);
-  }
-  if (invVisible.length > 300 || !invVisible.length) {
-    const m = document.createElement("div"); m.className = "ctmore";
-    m.textContent = invVisible.length ? `${invVisible.length - 300} weitere Treffer. Suche eingrenzen.` : "Keine Treffer.";
-    list.appendChild(m);
-  }
-  updateInvBar();
+  if (/^#[0-9a-f]{6}$/i.test(f.color_hex || "")) d.hex = f.color_hex;
+  return d;
 }
-function updateInvBar() {
-  const n = invSel.size;
-  $("invPrint").hidden = !printerReady;
-  $("invPrint").disabled = !n || printing;
-  $("invPrint").textContent = n ? `Auswahl drucken (${n})` : "Auswahl drucken";
-  $("invZip").disabled = !n;
-  $("invZip").textContent = n ? `Auswahl als ZIP (${n})` : "Auswahl als ZIP";
-  const shown = invVisible.slice(0, 300);
-  $("invAll").checked = shown.length > 0 && shown.every(i => invSel.has(i));
-}
-$("invReload").addEventListener("click", () => { invLoaded = false; loadInventory(); });
-$("invSearch").addEventListener("input", renderInventory);
-$("invAll").addEventListener("change", e => {
-  invVisible.slice(0, 300).forEach(i => e.target.checked ? invSel.add(i) : invSel.delete(i));
-  renderInventory();
-});
-function invSelected() { return [...invSel].filter(i => invLocs[i]).map(i => invLocs[i]); }
-$("invPrint").addEventListener("click", () => {
-  const locs = invSelected(); if (!locs.length) return;
-  const sz = currentSize();
-  printCanvases(locs.map(l => render("box", locToData(l), sz).canvas), `${locs.length} Labels`);
-});
-$("invZip").addEventListener("click", async () => {
-  const locs = invSelected(); if (!locs.length) return;
-  if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
-  const btn = $("invZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
-  try {
-    const zip = new JSZip(), sz = currentSize(), used = new Map();
-    for (const l of locs) {
-      const { canvas } = render("box", locToData(l), sz);
-      let base = slug(l.name) || "ort-" + l.id;
-      const c = (used.get(base) || 0) + 1; used.set(base, c);
-      if (c > 1) base += "-" + c;
-      zip.file(base + ".png", await toBlob(forExport(canvas)));
+
+function makeSourceList(cfg) {
+  const S = { url: "", rows: [], loaded: false, loading: false, visible: [], active: -1, sel: new Set() };
+  const el = s => $(cfg.p + s);
+  const msg = (t, kind) => { const m = el("Msg"); m.textContent = t; m.className = "pstatus" + (kind ? " " + kind : ""); };
+  async function load() {
+    if (S.loading) return;
+    S.loading = true; msg(`Lade ${cfg.plural} …`);
+    try {
+      const r = await fetch(cfg.endpoint, { headers: { "X-Labelwerk": "1" }, cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((j && j.error) || "Fehler " + r.status);
+      S.rows = Array.isArray(j) ? j : []; S.sel.clear(); S.active = -1;
+      msg(S.rows.length ? "" : cfg.empty);
+    } catch (e) {
+      msg(e instanceof TypeError ? "Druckhelfer nicht erreichbar." : String(e.message || e), "err");
+    } finally { S.loaded = true; S.loading = false; view(); }
+  }
+  function view() {
+    const show = !!S.url && state.tpl === cfg.tpl;
+    el("Sec").hidden = !show;
+    if (!show) return;
+    if (!S.loaded) { load(); return; }
+    el("ListWrap").hidden = !S.rows.length;
+    el("Title").textContent = S.rows.length ? `${cfg.title} · ${S.rows.length} ${cfg.plural}` : cfg.title;
+    const q = el("Search").value.trim().toLowerCase();
+    S.visible = S.rows.map((r, i) => i).filter(i => !q || cfg.hay(S.rows[i]).toLowerCase().includes(q));
+    const list = el("List"); list.textContent = "";
+    for (const i of S.visible.slice(0, 300)) {
+      const r = S.rows[i];
+      const row = document.createElement("div"); row.className = "ctrow" + (i === S.active ? " active" : ""); row.setAttribute("role", "listitem");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = cfg.p + "-" + i; cb.checked = S.sel.has(i);
+      cb.setAttribute("aria-label", cfg.name(r) + " auswählen");
+      cb.addEventListener("change", () => { cb.checked ? S.sel.add(i) : S.sel.delete(i); bar(); });
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "ctpick"; btn.title = "Ins Label übernehmen";
+      const nm = document.createElement("span"); nm.className = "ctname";
+      const st = document.createElement("strong"); st.textContent = cfg.name(r); nm.appendChild(st);
+      const chip = document.createElement("span"); chip.className = "chip"; chip.textContent = cfg.chip(r); nm.appendChild(chip);
+      const sub = document.createElement("span"); sub.className = "ctaddr"; sub.textContent = cfg.sub(r);
+      btn.append(nm, sub);
+      btn.addEventListener("click", () => {
+        state.data[cfg.tpl] = cfg.toData(r); S.active = i;
+        buildForm(); schedule(); toast("Übernommen: " + cfg.name(r));
+      });
+      row.append(cb, btn); list.appendChild(row);
     }
-    await saveFile(`lagerorte_${locs.length}_${sz.w}x${sz.h}.zip`, await zip.generateAsync({ type: "blob" }));
-  } finally { updateInvBar(); }
+    if (S.visible.length > 300 || !S.visible.length) {
+      const m = document.createElement("div"); m.className = "ctmore";
+      m.textContent = S.visible.length ? `${S.visible.length - 300} weitere Treffer. Suche eingrenzen.` : "Keine Treffer.";
+      list.appendChild(m);
+    }
+    bar();
+  }
+  function bar() {
+    const n = S.sel.size;
+    el("Print").hidden = !printerReady;
+    el("Print").disabled = !n || printing;
+    el("Print").textContent = n ? `Auswahl drucken (${n})` : "Auswahl drucken";
+    el("Zip").disabled = !n;
+    el("Zip").textContent = n ? `Auswahl als ZIP (${n})` : "Auswahl als ZIP";
+    const shown = S.visible.slice(0, 300);
+    el("All").checked = shown.length > 0 && shown.every(i => S.sel.has(i));
+  }
+  const selected = () => [...S.sel].filter(i => S.rows[i]).map(i => S.rows[i]);
+  el("Reload").addEventListener("click", () => { S.loaded = false; load(); });
+  el("Search").addEventListener("input", view);
+  el("All").addEventListener("change", e => {
+    S.visible.slice(0, 300).forEach(i => e.target.checked ? S.sel.add(i) : S.sel.delete(i));
+    view();
+  });
+  el("Print").addEventListener("click", () => {
+    const rows = selected(); if (!rows.length) return;
+    const sz = currentSize();
+    printCanvases(rows.map(r => render_(r, sz)), `${rows.length} Labels`);
+  });
+  el("Zip").addEventListener("click", async () => {
+    const rows = selected(); if (!rows.length) return;
+    if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
+    const btn = el("Zip"); btn.disabled = true; btn.textContent = "Erzeuge …";
+    try {
+      const zip = new JSZip(), sz = currentSize(), used = new Map();
+      for (const r of rows) {
+        let base = slug(cfg.file(r)) || cfg.p + "-" + r.id;
+        const c = (used.get(base) || 0) + 1; used.set(base, c);
+        if (c > 1) base += "-" + c;
+        zip.file(base + ".png", await toBlob(forExport(render_(r, sz))));
+      }
+      await saveFile(`${cfg.zipName}_${rows.length}_${sz.w}x${sz.h}.zip`, await zip.generateAsync({ type: "blob" }));
+    } finally { bar(); }
+  });
+  function render_(r, sz) { return render(cfg.tpl, cfg.toData(r), sz).canvas; }
+  return { setUrl(u) { S.url = u || ""; view(); }, render: view, bar };
+}
+const invList = makeSourceList({
+  p: "inv", tpl: "box", endpoint: "/api/inventory/locations", title: "Lagerverwaltung", plural: "Orte",
+  empty: "Die Lagerverwaltung hat noch keine Lagerorte.", zipName: "lagerorte", toData: locToData,
+  name: l => String(l.name || "Ohne Namen"), chip: l => "ID " + l.id, file: l => l.name,
+  sub: l => [l.description, l.parent_path, (l.item_count || 0) + " Teile"].filter(Boolean).join(" · "),
+  hay: l => [l.name, l.full_path, l.description, l.id].join(" ")
 });
+const flmList = makeSourceList({
+  p: "flm", tpl: "filament", endpoint: "/api/logger/filaments", title: "Makerspace-Logger", plural: "Spulen",
+  empty: "Im Makerspace-Logger sind noch keine Spulen angelegt.", zipName: "filament", toData: filToData,
+  name: f => [f.brand, f.color_name].filter(Boolean).join(" ") || "Spule " + f.id,
+  chip: f => String(f.material || "?"), file: f => [f.material, f.brand, f.color_name, f.id].filter(Boolean).join(" "),
+  sub: f => [f.nozzle_temp_c ? f.nozzle_temp_c + " / " + (f.bed_temp_c || "–") + " °C" : "",
+             f.remaining_g != null ? Math.round(f.remaining_g) + " g übrig" : "", f.tag_uid, f.is_active ? "" : "inaktiv"]
+             .filter(Boolean).join(" · "),
+  hay: f => [f.brand, f.material, f.color_name, f.tag_uid, f.id, f.notes].join(" ")
+});
+function renderSources() { invList.render(); flmList.render(); }
 
 /* ---------- Vorbelegung per Link, z. B. ?tpl=box&id=EUR014&dbid=42 ---------- */
 function applyUrlParams() {

@@ -69,6 +69,22 @@ Header an, damit fremde Webseiten nicht drucken können.
 Der QR-Code enthält standardmäßig `inv_loc:{dbid}`, das Format, das der Scanner der
 Lagerverwaltung erkennt.
 
+## Anbindung an den Makerspace-Logger (robotfreak/makerspace-logger)
+
+- **Link aus dem Logger:** In der Filamentliste öffnet „🏷 Label“ Labelwerk mit Material,
+  Hersteller, Farbe, Farbton, Durchmesser, Spulengewicht, Temperaturen, Spulen-ID und NFC-Tag.
+- **Spulenliste in Labelwerk:** Mit `--logger` holt der Druckserver alle Spulen von
+  `/api/v1/filaments`. Labelwerk zeigt sie bei der Vorlage „Filament“ zum Übernehmen, Drucken
+  oder als ZIP.
+
+  ```bash
+  python3 print_server.py --logger http://raspi500.local:8080 \
+      --inventory https://raspi500.local:5000 --inventory-insecure
+  ```
+
+Der optionale QR-Code auf Filament-Labels enthält standardmäßig `filament:{fid}`
+(`{fid}` = Spulen-ID, `{tag}` = NFC-Tag). Der Logger liest bisher keine QR-Codes.
+
 ## Tests
 
 ```bash

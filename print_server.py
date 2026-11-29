@@ -110,26 +110,27 @@ class Handler(SimpleHTTPRequestHandler):
             printers = list_printers()
             default = ARGS.printer if ARGS.printer in printers else (printers[0] if printers else "")
             return self._json(200, {"ok": True, "printers": printers, "default": default,
-                                    "inventory": ARGS.inventory or ""})
+                                    "inventory": ARGS.inventory or "", "logger": ARGS.logger or ""})
         if self.path.startswith("/api/inventory/locations"):
             if not self._api_ok():
                 return self._json(403, {"error": "Nicht erlaubt"})
             return self._inventory_locations()
+        if self.path.startswith("/api/logger/filaments"):
+            if not self._api_ok():
+                return self._json(403, {"error": "Nicht erlaubt"})
+            return self._logger_filaments()
         if self.path in ("/", "/index.html") or self.path.startswith("/?"):
             self.path = "/index.html"
             return super().do_GET()
         self.send_error(404)
 
-    def _inventory_locations(self):
-        """Holt die Lagerorte von der Lagerverwaltung (vermeidet CORS und Zertifikatsfragen im Browser)."""
-        if not ARGS.inventory:
-            return self._json(404, {"error": "Keine Lagerverwaltung eingestellt (--inventory URL)"})
-        url = ARGS.inventory.rstrip("/") + "/api/locations"
+    def _proxy_list(self, url, label, cert="", insecure=False):
+        """Holt eine JSON-Liste von einem anderen Dienst (vermeidet CORS und Zertifikatsfragen im Browser)."""
         ctx = ssl.create_default_context()
-        if ARGS.inventory_cert:
-            ctx = ssl.create_default_context(cafile=ARGS.inventory_cert)
+        if cert:
+            ctx = ssl.create_default_context(cafile=cert)
             ctx.check_hostname = False  # selbst signierte Zertifikate tragen oft nicht den .local-Namen
-        elif ARGS.inventory_insecure:
+        elif insecure:
             ctx = ssl._create_unverified_context()
         try:
             with urllib.request.urlopen(url, context=ctx, timeout=10) as r:
@@ -137,11 +138,22 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(data, list):
                 raise ValueError("Antwort ist keine Liste")
         except ssl.SSLError as e:
-            return self._json(502, {"error": f"Zertifikat der Lagerverwaltung wird nicht akzeptiert ({e.reason}). "
+            return self._json(502, {"error": f"Zertifikat von {label} wird nicht akzeptiert ({e.reason}). "
                                              "Starte mit --inventory-cert cert.pem oder --inventory-insecure."})
         except Exception as e:
-            return self._json(502, {"error": f"Lagerverwaltung nicht erreichbar: {e}"})
+            return self._json(502, {"error": f"{label} nicht erreichbar: {e}"})
         return self._json(200, data)
+
+    def _inventory_locations(self):
+        if not ARGS.inventory:
+            return self._json(404, {"error": "Keine Lagerverwaltung eingestellt (--inventory URL)"})
+        return self._proxy_list(ARGS.inventory.rstrip("/") + "/api/locations", "Lagerverwaltung",
+                                ARGS.inventory_cert, ARGS.inventory_insecure)
+
+    def _logger_filaments(self):
+        if not ARGS.logger:
+            return self._json(404, {"error": "Kein Makerspace-Logger eingestellt (--logger URL)"})
+        return self._proxy_list(ARGS.logger.rstrip("/") + "/api/v1/filaments", "Makerspace-Logger")
 
     def do_POST(self):
         if self.path != "/api/print":
@@ -195,12 +207,16 @@ def main():
                    help="Zertifikat (cert.pem) der Lagerverwaltung, dem vertraut werden soll")
     p.add_argument("--inventory-insecure", action="store_true",
                    help="Zertifikat der Lagerverwaltung nicht prüfen (nur im eigenen Netz)")
+    p.add_argument("--logger", default=os.getenv("LABELWERK_LOGGER", ""),
+                   help="Adresse des Makerspace-Loggers, z. B. http://raspi500.local:8080 (oder LABELWERK_LOGGER)")
     p.add_argument("--dry-run", action="store_true", help="Nicht drucken, TSPL-Auftrag nach last_job.tspl schreiben")
     ARGS = p.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", ARGS.port), Handler)
     print(f"Labelwerk läuft auf http://localhost:{ARGS.port}  (Drucker: {ARGS.printer}, Strg-C beendet)")
     if ARGS.inventory:
         print(f"Lagerverwaltung: {ARGS.inventory}")
+    if ARGS.logger:
+        print(f"Makerspace-Logger: {ARGS.logger}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
