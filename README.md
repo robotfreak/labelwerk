@@ -5,7 +5,7 @@ Label-Generator für Phomemo-Etikettendrucker (M220, PM-241-BT; 203 dpi, 8 Punkt
 ## Vorlagen
 
 - **Adresse**: Empfänger mit optionaler Absenderzeile
-- **Lagerbox**: QR-Code (Vorgabe `loc_id:{id}`), Boxtyp IKEA Samla (`SAM…`) oder Eurobox (`EUR…`), Box-ID, Titel, Inhalt, Standort; Serien (z. B. `SAM###`) als ZIP oder Direktdruck
+- **Lagerbox**: Boxtyp IKEA Samla (`SAM…`) oder Eurobox (`EUR…`), Bezeichnung, Datenbank-ID, Titel, Inhalt, Standort; QR-Code mit Vorgabe `loc_id:{dbid}` (`{dbid}` = Datenbank-ID, `{id}` = Bezeichnung). Serien per Muster (z. B. `SAM###`, DB-ID zählt optional mit) oder als Liste `Bezeichnung;DB-ID`, als ZIP oder Direktdruck
 - **Versand**: Absender, Empfänger, Versandart, Gewicht, Hinweise, Code-128-Barcode
 - **Filament**: Material, Hersteller, Farbe (als Raster), Temperaturen, Trocknung, Öffnungsdatum, optional QR
 - **Freitext**: Überschrift, Unterzeile, optional QR-Code oder Barcode

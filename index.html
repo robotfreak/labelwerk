@@ -247,6 +247,8 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
             <div class="f"><label for="sTo">bis</label><input type="number" id="sTo" min="0"></div>
           </div>
           <div class="hint" style="font-size:11.5px;color:var(--muted)"><code>###</code> wird zur laufenden Nummer, z. B. SAM### → SAM001, EUR### → EUR001. Titel und Inhalt bleiben gleich (leer lassen für Vorrats-Etiketten).</div>
+          <div class="f"><label for="sDbFrom">Datenbank-ID der ersten Box (optional)</label><input type="text" id="sDbFrom" class="mono" inputmode="numeric" placeholder="z. B. 42"><div class="hint" style="font-size:11.5px;color:var(--muted)">Zählt mit der Nummer hoch: erste Box 42, zweite 43 …</div></div>
+          <div class="f"><label for="sList">Oder Liste: Bezeichnung;Datenbank-ID pro Zeile</label><textarea id="sList" class="mono" rows="3" placeholder="EUR014;42&#10;EUR015;57&#10;SAM003;61"></textarea><div class="hint" style="font-size:11.5px;color:var(--muted)">Ist die Liste gefüllt, gilt sie statt Muster und Bereich. Trennzeichen ; , oder Tab.</div></div>
           <div class="btns"><button class="btn" id="sPrint" type="button" hidden>Serie drucken</button><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
         </div>
       </div>
@@ -293,7 +295,7 @@ const TEMPLATES = {
   box: {
     name: "Lagerbox", size: "50x30", series: true,
     fields: [
-      { id: "boxType", label: "Boxtyp", type: "select", options: ["IKEA Samla (SAM)", "Eurobox (EUR)", "Andere"], def: "IKEA Samla (SAM)", half: true,
+      { id: "boxType", label: "Boxtyp", type: "select", options: ["IKEA Samla (SAM)", "Eurobox (EUR)", "Andere"], def: "IKEA Samla (SAM)",
         hint: "Setzt das Kürzel vor der Nummer, auch im Serienmuster.",
         onChange: d => {
           const m = /\(([A-Z]+)\)/.exec(d.boxType || "");
@@ -303,12 +305,13 @@ const TEMPLATES = {
           const hashes = (String(state.series.pattern).match(/#+/) || ["###"])[0];
           state.series.pattern = m[1] + hashes;
         } },
-      { id: "id", label: "Box-ID", def: "SAM014", mono: true, half: true },
+      { id: "id", label: "Bezeichnung", def: "SAM014", mono: true, half: true },
+      { id: "dbid", label: "Datenbank-ID", def: "42", mono: true, half: true, hint: "Steht im QR-Code, nicht auf dem Label." },
       { id: "title", label: "Titel", def: "Elektronik Kleinteile" },
       { id: "items", label: "Inhalt", type: "textarea", def: "Widerstände ¼ W\nKeramik-Kondensatoren\nJST-XH Stecker" },
       { id: "loc", label: "Standort", def: "Regal B · Fach 3" },
       { id: "qr", label: "QR-Code", type: "check", def: true },
-      { id: "qrData", label: "QR-Inhalt", def: "loc_id:{id}", mono: true, hint: "{id} wird durch die Box-ID ersetzt, z. B. loc_id:SAM014", when: d => d.qr }
+      { id: "qrData", label: "QR-Inhalt", def: "loc_id:{dbid}", mono: true, hint: "{dbid} = Datenbank-ID, {id} = Bezeichnung. Beispiel: loc_id:{dbid} → loc_id:42", when: d => d.qr }
     ]
   },
   ship: {
@@ -361,7 +364,7 @@ let state = {
   series: { pattern: "SAM###", from: 1, to: 12 }
 };
 // frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
-const OLD_DEFAULTS = { box: { id: "BOX-014", qrData: "{id}" } };
+const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}"] } };
 Object.keys(TEMPLATES).forEach(k => { state.data[k] = defaults(k); state.size[k] = TEMPLATES[k].size; state.custom[k] = { w: 50, h: 30 }; });
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -369,7 +372,7 @@ try {
     for (const k of Object.keys(TEMPLATES)) {
       if (saved.data && saved.data[k]) {
         const sd = Object.assign({}, saved.data[k]), od = OLD_DEFAULTS[k] || {};
-        for (const f of Object.keys(od)) if (sd[f] === od[f]) delete sd[f];
+        for (const f of Object.keys(od)) if (od[f].includes(sd[f])) delete sd[f];
         state.data[k] = Object.assign(defaults(k), sd);
       }
       if (saved.size && saved.size[k]) state.size[k] = saved.size[k];
@@ -540,7 +543,9 @@ const DRAW = {
     let { x, y, w, h } = B;
     const gap = Math.round(1.5 * DPMM);
     if (d.qr) {
-      const qd = String(d.qrData || "{id}").split("{id}").join(d.id || "");
+      const tpl = String(d.qrData || "{id}");
+      if (tpl.includes("{dbid}") && !String(d.dbid || "").trim()) warn("Datenbank-ID fehlt, der QR-Code wäre unvollständig.");
+      const qd = tpl.split("{dbid}").join(String(d.dbid || "").trim()).split("{id}").join(d.id || "");
       if (w / h >= 1.25) { const s = Math.min(h, w * 0.45); drawQR(ctx, qd, x, y + (h - s) / 2, s, warn); x += s + gap; w -= s + gap; }
       else { const s = Math.min(w, h * 0.5); drawQR(ctx, qd, x + (w - s) / 2, y, s, warn); y += s + gap; h -= s + gap; }
     }
@@ -800,6 +805,7 @@ function syncGlobal() {
   $("margin").value = state.margin; $("frame").checked = !!state.frame; $("rotate").checked = !!state.rotate;
   $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
   $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
+  $("sDbFrom").value = state.series.dbFrom || ""; $("sList").value = state.series.list || "";
   renderContacts();
 }
 function buildForm() {
@@ -887,6 +893,8 @@ $("reset").addEventListener("click", () => { state.data[state.tpl] = defaults(st
 $("sPattern").addEventListener("input", e => { state.series.pattern = e.target.value; persist(); });
 $("sFrom").addEventListener("input", e => { state.series.from = +e.target.value || 0; persist(); });
 $("sTo").addEventListener("input", e => { state.series.to = +e.target.value || 0; persist(); });
+$("sDbFrom").addEventListener("input", e => { state.series.dbFrom = e.target.value.trim(); persist(); });
+$("sList").addEventListener("input", e => { state.series.list = e.target.value; persist(); });
 window.addEventListener("resize", schedule);
 
 /* ---------- saving ---------- */
@@ -930,23 +938,40 @@ $("copyPng").addEventListener("click", () => {
     .catch(() => toast("Kopieren wurde blockiert. Nutze „PNG speichern“."));
 });
 $("saveZip").addEventListener("click", async () => {
-  const { pattern, from, to } = state.series;
-  const a = Math.min(from, to), b = Math.max(from, to);
-  if (b - a > 499) { toast("Höchstens 500 Labels pro Serie."); return; }
+  const items = seriesItems();
+  if (!items.length) { toast("Die Serie ist leer."); return; }
+  if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
   if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
   const btn = $("saveZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
   try {
-    const zip = new JSZip(), sz = currentSize();
-    for (let n = a; n <= b; n++) {
-      const id = /#+/.test(pattern) ? pattern.replace(/#+/, m => String(n).padStart(m.length, "0")) : pattern + n;
-      const data = Object.assign({}, state.data.box, { id });
-      const { canvas } = render("box", data, sz);
-      zip.file(`${slug(id) || "box-" + n}.png`, await toBlob(forExport(canvas)));
+    const zip = new JSZip(), sz = currentSize(), used = new Map();
+    for (const [k, it] of items.entries()) {
+      const { canvas } = render("box", Object.assign({}, state.data.box, it), sz);
+      let base = slug(it.id) || "box-" + (k + 1);
+      const c = (used.get(base) || 0) + 1; used.set(base, c);
+      if (c > 1) base += "-" + c;
+      zip.file(base + ".png", await toBlob(forExport(canvas)));
     }
     const blob = await zip.generateAsync({ type: "blob" });
-    await saveFile(`lagerbox-serie_${a}-${b}_${sz.w}x${sz.h}.zip`, blob);
+    await saveFile(`lagerbox-serie_${slug(items[0].id)}-${slug(items[items.length - 1].id)}_${sz.w}x${sz.h}.zip`, blob);
   } finally { btn.disabled = false; btn.textContent = "Serie als ZIP speichern"; }
 });
+
+// Serie: entweder Liste "Bezeichnung;DB-ID" oder Muster + Bereich (+ optional mitzählende DB-ID)
+function seriesItems() {
+  const list = String(state.series.list || "").split("\n").map(l => l.trim()).filter(Boolean);
+  if (list.length) return list.map(l => { const [id, dbid = ""] = l.split(/\s*[;,\t]\s*/); return { id, dbid }; });
+  const { pattern, from, to } = state.series;
+  const a = Math.min(from, to), b = Math.max(from, to);
+  const dbStart = String(state.series.dbFrom || "").trim();
+  const db0 = /^\d+$/.test(dbStart) ? parseInt(dbStart, 10) : null;
+  const out = [];
+  for (let n = a; n <= b && out.length <= 500; n++) {
+    const id = /#+/.test(pattern) ? pattern.replace(/#+/, m => String(n).padStart(m.length, "0")) : pattern + n;
+    out.push({ id, dbid: db0 === null ? "" : String(db0 + n - a) });
+  }
+  return out;
+}
 
 let toastTimer;
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 3200); }
@@ -1255,18 +1280,13 @@ async function printCanvases(canvases, what) {
     $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar();
   }
 }
-function seriesIds() {
-  const { pattern, from, to } = state.series;
-  const a = Math.min(from, to), b = Math.max(from, to), ids = [];
-  for (let n = a; n <= b; n++) ids.push(/#+/.test(pattern) ? pattern.replace(/#+/, m => String(n).padStart(m.length, "0")) : pattern + n);
-  return ids;
-}
 $("printNow").addEventListener("click", () => { if (lastCanvas) printCanvases([lastCanvas], "1 Label"); });
 $("sPrint").addEventListener("click", () => {
-  const ids = seriesIds();
-  if (ids.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
+  const items = seriesItems();
+  if (!items.length) { toast("Die Serie ist leer."); return; }
+  if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
   const sz = currentSize();
-  printCanvases(ids.map(id => render("box", Object.assign({}, state.data.box, { id }), sz).canvas), `${ids.length} Labels`);
+  printCanvases(items.map(it => render("box", Object.assign({}, state.data.box, it), sz).canvas), `${items.length} Labels`);
 });
 $("ctPrint").addEventListener("click", () => {
   const ids = [...ctSelected].filter(i => contacts[i]);
