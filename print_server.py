@@ -132,7 +132,7 @@ class Handler(SimpleHTTPRequestHandler):
             copies = max(1, min(100, int(req.get("copies", 1))))
             density = max(1, min(15, int(req.get("density", 8))))
             gap = max(0.0, min(10.0, float(req.get("gapMM", 2))))
-            job = build_tspl(labels, copies, density, gap, ARGS.invert)
+            job = build_tspl(labels, copies, density, gap, not ARGS.no_invert)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
             return self._json(400, {"error": str(e) or "Ungültige Anfrage"})
         if ARGS.dry_run:
@@ -155,7 +155,9 @@ def main():
     p = argparse.ArgumentParser(description="Labelwerk-Druckhelfer (TSPL über CUPS)")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--printer", default="PM241_raw", help="CUPS-Warteschlange (Standard: PM241_raw)")
-    p.add_argument("--invert", action="store_true", help="Bits invertieren, falls der Drucker 0 als Schwarz erwartet")
+    # Der PM-241-BT erwartet im TSPL-BITMAP 0 = Schwarz, 1 = Weiß. Labelwerk sendet 1 = Schwarz,
+    # deshalb wird standardmäßig invertiert.
+    p.add_argument("--no-invert", action="store_true", help="Nicht invertieren (für Drucker, bei denen 1 = Schwarz ist)")
     p.add_argument("--dry-run", action="store_true", help="Nicht drucken, TSPL-Auftrag nach last_job.tspl schreiben")
     ARGS = p.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", ARGS.port), Handler)

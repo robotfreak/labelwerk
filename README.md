@@ -42,7 +42,8 @@ Drucken: PNG in der Phomemo-App als Bild einfügen, auf volle Labelfläche ziehe
    ```
 
 Dann gibt es Knöpfe für **Drucken**, **Serie drucken** (Lagerboxen) und **Auswahl drucken** (Kontakte).
-Optionen: `--printer QUEUE`, `--port N`, `--invert` (falls der Drucker 0 als Schwarz erwartet),
+Optionen: `--printer QUEUE`, `--port N`, `--no-invert` (Standard ist invertiert, weil der
+PM-241-BT im Bitmap 0 als Schwarz erwartet; für Drucker mit 1 = Schwarz),
 `--dry-run` (schreibt den Auftrag nach `last_job.tspl` statt zu drucken).
 
 Der Helfer lauscht nur auf 127.0.0.1 und nimmt Druckaufträge nur von localhost-Seiten mit eigenem
