@@ -12,7 +12,7 @@ Label-Generator für Phomemo-Etikettendrucker. Gehört zur Lagerverwaltung `robo
   - Zustand liegt in `localStorage` (`labelwerk.v1`). Werden Vorgaben geändert, alte Werte in
     `OLD_DEFAULTS` eintragen, damit unverändert gespeicherte alte Vorgaben umgestellt werden.
 - `print_server.py`: lokaler Druckhelfer, nur Python-Standardbibliothek. Liefert `index.html` aus,
-  `/api/status`, `/api/print` (TSPL über CUPS) und `/api/inventory/locations` (Proxy zur
+  `/api/status`, `/api/print` (TSPL über CUPS oder Fichero über Bluetooth) und `/api/inventory/locations` (Proxy zur
   Lagerverwaltung).
 - `test/`: Node-Test für die vCard/CSV-Parser; sie werden direkt aus `index.html` geladen.
 
@@ -27,6 +27,13 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 - Der Drucker spricht **TSPL**. Im `BITMAP`-Befehl ist **0 = Schwarz**, deshalb invertiert
   `print_server.py` standardmäßig (`--no-invert` schaltet das ab). Labelwerk selbst packt
   Bits mit 1 = Schwarz.
+- **Fichero D11s** (AiYin D11s, LuckPrinter-SDK, Firmware 2.4.6) per klassischem Bluetooth,
+  RFCOMM Kanal 1 (Name `FICHERO_…`). Ohne Koppeln verbindet er, antwortet
+  aber nicht. BLE (`FICHERO_…_BLE`, eigene Adresse) scheitert unter BlueZ mit „br-connection-not-supported“, daher
+  SPP. Im Bild ist **1 = Schwarz** (nicht invertieren), 96 Punkte quer, eine Zeile = 12 Bytes.
+  Ablauf und Bytes in `build_fichero()`. Dichte-Befehl ist `10 FF 10 00 nn` (ohne die `00` kommt `ER`).
+  Getestet mit 14×30-mm-Etiketten. Über USB legt CUPS eine Warteschlange `D11s` an; ob die
+  roh dasselbe Protokoll annimmt, ist ungetestet. Labelwerk benutzt Bluetooth.
 - Früher: Phomemo M220 (bis 80 mm breit), gedruckt über die Phomemo-App als PNG.
 
 ## Kopplung mit der Lagerverwaltung

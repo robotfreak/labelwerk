@@ -49,6 +49,29 @@ PM-241-BT im Bitmap 0 als Schwarz erwartet; für Drucker mit 1 = Schwarz),
 Der Helfer lauscht nur auf 127.0.0.1 und nimmt Druckaufträge nur von localhost-Seiten mit eigenem
 Header an, damit fremde Webseiten nicht drucken können.
 
+## Fichero D11s über Bluetooth
+
+Der Druckhelfer druckt auch auf einen Fichero-Etikettendrucker (baugleich AiYin D11s, App „Labelife“
+bzw. „Fichero“), ohne Handy-App und ohne Zusatzpakete über klassisches Bluetooth.
+
+1. Einmal koppeln (Drucker einschalten, Handy-App trennen):
+
+   ```bash
+   bluetoothctl pair AA:BB:CC:DD:EE:FF
+   bluetoothctl trust AA:BB:CC:DD:EE:FF
+   ```
+
+   Die Adresse zeigt `bluetoothctl devices`. Gemeint ist der Eintrag `FICHERO_…`,
+   nicht `FICHERO_…_BLE`.
+2. `print_server.py` neu starten. Der gekoppelte Drucker erscheint als „FICHERO_… (Bluetooth)“ in
+   der Druckerauswahl. Mit `--fichero MAC` lässt sich die Adresse vorgeben, mit `--fichero off`
+   abschalten.
+
+Der Druckkopf ist 12 mm breit (96 Punkte). Passende Größen sind 30 × 14, 40 × 14 und 50 × 14 mm.
+Querformat-Labels werden gedreht und quer mittig auf 12 mm beschnitten, deshalb den Rand bei
+mindestens 1,5 mm lassen. Schwärzung 1–5 = hell, 6–10 = mittel, 11–15 = kräftig.
+Protokoll: [0xMH/fichero-printer](https://github.com/0xMH/fichero-printer).
+
 ## Anbindung an die Lagerverwaltung (robotfreak/inventory)
 
 - **Link aus der Lagerverwaltung:** Im Label-Menü eines Lagerorts öffnet „In Labelwerk öffnen“

@@ -303,7 +303,7 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
 <script>
 (() => {
 const DPMM = 8; // 203 dpi
-const SIZES = ["30x20","40x20","40x30","50x20","50x25","50x30","50x40","60x30","60x40","70x40","70x50","80x40","80x50","80x60","100x50","100x70","100x100","100x150"];
+const SIZES = ["30x14","40x14","50x14","30x20","40x20","40x30","50x20","50x25","50x30","50x40","60x30","60x40","70x40","70x50","80x40","80x50","80x60","100x50","100x70","100x100","100x150"];
 const FAM = {
   sans: '"Archivo", "Helvetica Neue", Arial, sans-serif',
   narrow: '"Archivo Narrow", "Arial Narrow", Arial, sans-serif',
@@ -1261,6 +1261,7 @@ try { Object.assign(prOpt, JSON.parse(localStorage.getItem(PR_KEY) || "{}")); } 
 function persistPr() { try { localStorage.setItem(PR_KEY, JSON.stringify(prOpt)); } catch (e) {} }
 const helperHost = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 let printerReady = false;
+let prNames = {}, prFichero = {};
 function setPStatus(t, kind) { const el = $("printStatus"); el.textContent = t; el.className = "pstatus" + (kind ? " " + kind : ""); }
 async function initPrinter() {
   if (!helperHost) return;
@@ -1269,7 +1270,8 @@ async function initPrinter() {
     if (!r.ok) return;
     const j = await r.json();
     const sel = $("pPrinter"); sel.textContent = "";
-    (j.printers || []).forEach(p => { const o = document.createElement("option"); o.value = p; o.textContent = p; sel.appendChild(o); });
+    prNames = j.names || {}; prFichero = j.fichero || {};
+    (j.printers || []).forEach(p => { const o = document.createElement("option"); o.value = p; o.textContent = prNames[p] || p; sel.appendChild(o); });
     if (!j.printers || !j.printers.length) { setPStatus("CUPS meldet keinen Drucker.", "err"); }
     sel.value = (j.printers || []).includes(prOpt.printer) ? prOpt.printer : j.default;
     prOpt.printer = sel.value;
@@ -1279,10 +1281,15 @@ async function initPrinter() {
     $("printBox").hidden = false; $("sPrint").hidden = false; $("ctPrint").hidden = false;
     $("helperHint").hidden = true;
     $("savePng").classList.remove("primary");
-    setPStatus("Bereit. Die Ausgabe geht als TSPL an die gewählte CUPS-Warteschlange.");
+    setPStatus(readyText());
   } catch (e) {}
 }
-$("pPrinter").addEventListener("change", e => { prOpt.printer = e.target.value; persistPr(); });
+function readyText() {
+  return prFichero[prOpt.printer]
+    ? "Bereit. Fichero über Bluetooth: 14-mm-Etiketten (z. B. 30 × 14 mm), Schwärzung 1–5 hell, 6–10 mittel, 11–15 kräftig."
+    : "Bereit. Die Ausgabe geht als TSPL an die gewählte CUPS-Warteschlange.";
+}
+$("pPrinter").addEventListener("change", e => { prOpt.printer = e.target.value; persistPr(); setPStatus(readyText()); });
 $("pCopies").addEventListener("input", e => { prOpt.copies = clamp(Math.round(+e.target.value || 1), 1, 100); persistPr(); });
 $("pDensity").addEventListener("input", e => { prOpt.density = clamp(Math.round(+e.target.value || 8), 1, 15); persistPr(); });
 
@@ -1299,6 +1306,11 @@ function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += 
 let printing = false;
 async function printCanvases(canvases, what) {
   if (!printerReady || printing) return;
+  const fi = prFichero[prOpt.printer];
+  if (fi && canvases.some(c => Math.min(c.width, c.height) > fi.maxMM * DPMM)) {
+    setPStatus(`Zu groß für den Fichero: Labels dürfen höchstens ${fmtMM(fi.maxMM)} mm hoch sein. Größe 30 × 14, 40 × 14 oder 50 × 14 mm wählen.`, "err");
+    return;
+  }
   printing = true;
   const btns = ["printNow", "sPrint", "ctPrint", "invPrint", "flmPrint"].map($);
   btns.forEach(b => b.disabled = true);
