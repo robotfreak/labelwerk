@@ -324,6 +324,18 @@ const TEMPLATES = {
       { id: "country", label: "Land (nur bei Auslandspost)", def: "" }
     ]
   },
+  sender: {
+    name: "Absender", size: "50x20",
+    fields: [
+      { id: "name", label: "Name", def: "M. Beispiel" },
+      { id: "extra", label: "Zusatz (Firma, c/o)", def: "" },
+      { id: "street", label: "Straße und Hausnummer", def: "Am Lager 3" },
+      { id: "city", label: "PLZ und Ort", def: "66111 Saarbrücken" },
+      { id: "country", label: "Land (optional)", def: "" },
+      { id: "layout", label: "Anordnung", type: "select", options: ["Mehrzeilig", "Einzeilig"], def: "Mehrzeilig", half: true },
+      { id: "prefix", label: "Vorsatz", type: "select", options: ["Ohne", "Abs.", "Absender:"], def: "Ohne", half: true }
+    ]
+  },
   box: {
     name: "Lagerbox", size: "50x30", series: true,
     fields: [
@@ -570,6 +582,34 @@ const DRAW = {
     const bh = blockH(size, lines.length, lh);
     const top = y + Math.max(0, (h - bh) / 2);
     ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    lines.forEach((l, i) => { setFont(ctx, size, l.wt); ctx.fillText(ellipsize(ctx, l.t, w), x, top + size * 0.8 + i * size * lh); });
+  },
+
+  sender(ctx, B, d, warn) {
+    const { x, y, w, h } = B;
+    const parts = [d.name, d.extra, d.street, d.city, d.country].map(t => (t || "").trim()).filter(Boolean);
+    if (!parts.length) return;
+    const prefix = d.prefix && d.prefix !== "Ohne" ? d.prefix : "";
+    ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    if (d.layout === "Einzeilig") {
+      const t = (prefix ? prefix + " " : "") + parts.join(" · ");
+      setFont(ctx, 100, 500);
+      let size = Math.min(Math.floor(h), 6 * DPMM, Math.floor(100 * w / ctx.measureText(t).width));
+      if (size < 10) { size = 10; warn("Absender passt nicht in eine Zeile, Mehrzeilig oder ein breiteres Label wählen."); }
+      setFont(ctx, size, 500);
+      ctx.fillText(ellipsize(ctx, t, w), x, y + (h - size) / 2 + size * 0.8);
+      return;
+    }
+    const lines = parts.map((t, i) => ({ t, wt: i === 0 ? 700 : 500 }));
+    const lh = 1.18, pre = prefix ? 0.55 : 0; // Vorsatz als kleine Zeile darüber
+    let size = Math.floor(h / (pre * lh + 1 + (lines.length - 1) * lh));
+    size = Math.min(size, 6 * DPMM);
+    for (const l of lines) { setFont(ctx, 100, l.wt); size = Math.min(size, Math.floor(100 * w / ctx.measureText(l.t).width)); }
+    if (size < 10) { size = 10; warn("Absender passt nicht vollständig auf das Label."); }
+    const ps = Math.max(9, Math.round(size * 0.55));
+    const bh = (prefix ? ps * lh : 0) + blockH(size, lines.length, lh);
+    let top = y + Math.max(0, (h - bh) / 2);
+    if (prefix) { setFont(ctx, ps, 500); ctx.fillText(prefix, x, top + ps * 0.8); top += ps * lh; }
     lines.forEach((l, i) => { setFont(ctx, size, l.wt); ctx.fillText(ellipsize(ctx, l.t, w), x, top + size * 0.8 + i * size * lh); });
   },
 
