@@ -34,7 +34,7 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
   Ablauf und Bytes in `build_fichero()`. Dichte-Befehl ist `10 FF 10 00 nn` (ohne die `00` kommt `ER`).
   Getestet mit 14×30-mm-Etiketten. Per USB (`09c5:0200`, „Memory Corp. Printer“) legt CUPS
   selbst eine Warteschlange `D11s` mit falschem HP-Treiber an; benutzt wird die Raw-Warteschlange
-  `D11s_raw`, dieselben Bytes per `lp`, ohne Rückmeldungen. USB-Druck ist noch ungetestet.
+  `D11s_raw`, dieselben Bytes per `lp`, ohne Rückmeldungen. USB-Druck ist geprüft.
 - Früher: Phomemo M220 (bis 80 mm breit), gedruckt über die Phomemo-App als PNG.
 
 ## Kopplung mit der Lagerverwaltung
