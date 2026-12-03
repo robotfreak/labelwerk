@@ -371,6 +371,14 @@ const TEMPLATES = {
       { id: "dry", label: "Vor Nässe schützen", type: "check", def: false, group: "Hinweise" }
     ]
   },
+  grid: {
+    name: "Gridfinity", size: "30x14",
+    fields: [
+      { id: "icon", label: "Symbol", type: "select", options: ["Zylinderschraube", "Sechskantschraube", "Senkschraube", "Linsenkopfschraube", "Holzschraube", "Gewindestift", "Mutter", "Unterlegscheibe", "Federring", "Gewindeeinsatz", "Kugellager", "Magnet", "Keins"], def: "Zylinderschraube" },
+      { id: "title", label: "Text", def: "M3x10" },
+      { id: "sub", label: "Unterzeile (optional, z. B. DIN 912 · A2)", def: "" }
+    ]
+  },
   filament: {
     name: "Filament", size: "50x30",
     fields: [
@@ -558,6 +566,97 @@ function ditherCircle(ctx, cx, cy, r, hex) {
   ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.stroke();
 }
 
+/* ---------- Kleinteile-Symbole (Gridfinity) ---------- */
+const HW_WIDE = new Set(["Zylinderschraube", "Sechskantschraube", "Senkschraube", "Linsenkopfschraube", "Holzschraube", "Gewindestift"]);
+function drawHardware(ctx, kind, x, y, w, h) {
+  const lw = Math.max(2, Math.round(h * 0.07));
+  ctx.save();
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.lineCap = "butt";
+  const cx = x + w / 2, cy = y + h / 2, R = Math.min(w, h) / 2 - lw / 2;
+  const circle = (r, fill) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); fill ? ctx.fill() : ctx.stroke(); };
+  const white = fn => { ctx.save(); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff"; fn(); ctx.restore(); };
+  if (HW_WIDE.has(kind)) {
+    const hd = h * 0.92, sd = h * 0.46;               // Kopf- und Schaftdurchmesser
+    let hw = { Zylinderschraube: h * 0.5, Sechskantschraube: h * 0.42, Senkschraube: h * 0.42, Linsenkopfschraube: h * 0.36, Holzschraube: h * 0.42, Gewindestift: 0 }[kind];
+    const x0 = x + hw, x1 = x + w - lw / 2, top = cy - sd / 2, bot = cy + sd / 2;
+    // Kopf
+    ctx.beginPath();
+    if (kind === "Zylinderschraube" || kind === "Sechskantschraube") {
+      const r = lw;
+      ctx.moveTo(x + r, cy - hd / 2); ctx.lineTo(x0, cy - hd / 2); ctx.lineTo(x0, cy + hd / 2); ctx.lineTo(x + r, cy + hd / 2);
+      ctx.quadraticCurveTo(x, cy + hd / 2, x, cy + hd / 2 - r); ctx.lineTo(x, cy - hd / 2 + r); ctx.quadraticCurveTo(x, cy - hd / 2, x + r, cy - hd / 2);
+      ctx.fill();
+      if (kind === "Sechskantschraube") white(() => { const t = Math.max(1, Math.round(lw * 0.6)); ctx.fillRect(x, cy - hd / 6 - t / 2, hw, t); ctx.fillRect(x, cy + hd / 6 - t / 2, hw, t); });
+      else white(() => { ctx.fillRect(x, cy - hd * 0.16, hw * 0.35, hd * 0.32); });   // Innensechskant angedeutet
+    } else if (kind === "Linsenkopfschraube") {
+      ctx.ellipse(x0, cy, hw, hd / 2, 0, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); ctx.fill();
+    } else if (kind === "Senkschraube" || kind === "Holzschraube") {
+      const f = lw * 1.2;
+      ctx.moveTo(x, cy - hd / 2); ctx.lineTo(x + f, cy - hd / 2); ctx.lineTo(x0, top); ctx.lineTo(x0, bot); ctx.lineTo(x + f, cy + hd / 2); ctx.lineTo(x, cy + hd / 2); ctx.closePath(); ctx.fill();
+      if (kind === "Holzschraube") white(() => { ctx.fillRect(x, cy - Math.max(1, lw * 0.4), f + lw, Math.max(2, lw * 0.8)); });
+    }
+    // Schaft mit Fase bzw. Spitze
+    const tip = kind === "Holzschraube" ? sd * 1.4 : sd * 0.22;
+    const sx = kind === "Gewindestift" ? x + lw / 2 : x0;
+    ctx.beginPath();
+    ctx.moveTo(sx, top); ctx.lineTo(x1 - tip, top);
+    if (kind === "Holzschraube") ctx.lineTo(x1, cy); else { ctx.lineTo(x1, top + tip); ctx.lineTo(x1, bot - tip); }
+    ctx.lineTo(x1 - tip, bot); ctx.lineTo(sx, bot);
+    if (kind === "Gewindestift") ctx.closePath();
+    ctx.stroke();
+    if (kind === "Gewindestift") ctx.fillRect(sx, cy - sd * 0.2, Math.max(lw, sd * 0.25), sd * 0.4);
+    // Gewinde
+    const pitch = Math.max(lw * 2.2, sd * (kind === "Holzschraube" ? 0.62 : 0.38));
+    ctx.lineWidth = Math.max(1, Math.round(lw * 0.6));
+    const start = sx + (kind === "Holzschraube" ? sd * 0.9 : pitch * 0.6), end = x1 - tip - pitch * 0.3;
+    for (let t = start; t <= end; t += pitch) { ctx.beginPath(); ctx.moveTo(t, top); ctx.lineTo(t + pitch * 0.45, bot); ctx.stroke(); }
+    if (kind === "Holzschraube") for (let t = start; t < x1 - pitch * 0.6; t += pitch) {
+      const k = t > end ? 1 - (t - end) / (tip + pitch) : 1;
+      ctx.beginPath(); ctx.moveTo(t, cy - sd / 2 * k); ctx.lineTo(t + pitch * 0.45, cy + sd / 2 * k); ctx.stroke();
+    }
+  } else if (kind === "Mutter") {
+    const r = Math.min(w, h) / 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    ctx.closePath(); ctx.fill();
+    white(() => circle(r * 0.46, true));
+    ctx.lineWidth = Math.max(1, Math.round(lw * 0.5)); circle(r * 0.58, false);
+  } else if (kind === "Unterlegscheibe") {
+    const r = Math.min(w, h) / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2, true); ctx.fill();
+  } else if (kind === "Federring") {
+    const r = Math.min(w, h) / 2, t = r * 0.36;
+    ctx.lineWidth = t; ctx.beginPath(); ctx.arc(cx, cy, r - t / 2, -Math.PI * 0.36, Math.PI * 1.58); ctx.stroke();
+  } else if (kind === "Gewindeeinsatz") {
+    const iw = Math.min(w, h * 0.9), ih = h * 0.8, ix = cx - iw / 2, iy = cy - ih / 2;
+    ctx.strokeRect(ix + lw / 2, iy + lw / 2, iw - lw, ih - lw);
+    ctx.save(); ctx.beginPath(); ctx.rect(ix, iy, iw, ih); ctx.clip();
+    ctx.lineWidth = Math.max(1, Math.round(lw * 0.6));
+    const st = Math.max(lw * 2.4, ih * 0.22);
+    for (let k = -ih; k < iw + ih; k += st) {
+      ctx.beginPath(); ctx.moveTo(ix + k, iy); ctx.lineTo(ix + k + ih, iy + ih); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ix + k + ih, iy); ctx.lineTo(ix + k, iy + ih); ctx.stroke();
+    }
+    ctx.restore();
+    white(() => ctx.fillRect(ix + lw, cy - ih * 0.12, iw - 2 * lw, ih * 0.24));
+    ctx.lineWidth = Math.max(1, Math.round(lw * 0.6)); ctx.strokeRect(ix + lw, cy - ih * 0.12, iw - 2 * lw, ih * 0.24);
+  } else if (kind === "Kugellager") {
+    const r = Math.min(w, h) / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2, true); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.46, 0, Math.PI * 2); ctx.arc(cx, cy, r * 0.28, 0, Math.PI * 2, true); ctx.fill();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.arc(cx + r * 0.63 * Math.cos(a), cy + r * 0.63 * Math.sin(a), r * 0.13, 0, Math.PI * 2); ctx.fill(); }
+  } else if (kind === "Magnet") {
+    const r = Math.min(w, h) / 2 - lw / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); ctx.fill();
+    circle(r, false);
+    const fs = Math.round(r * 0.8);
+    setFont(ctx, fs, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    white(() => ctx.fillText("N", cx - r * 0.45, cy + fs * 0.05));
+    ctx.fillText("S", cx + r * 0.45, cy + fs * 0.05);
+  }
+  ctx.restore();
+}
+
 /* ---------- templates ---------- */
 const DRAW = {
   address(ctx, B, d, warn) {
@@ -713,6 +812,29 @@ const DRAW = {
       if (f.overflow) warn("Empfängeradresse passt nicht vollständig.");
       drawFit(ctx, f, x, toY, w, toH, { valign: "middle" });
     }
+  },
+
+  grid(ctx, B, d, warn) {
+    let { x, y, w, h } = B;
+    const kind = d.icon || "Keins";
+    if (kind !== "Keins") {
+      const ratio = HW_WIDE.has(kind) ? 1.9 : 1;
+      let ih = h, iw = ih * ratio;
+      if (iw > w * 0.5) { iw = w * 0.5; ih = iw / ratio; }
+      drawHardware(ctx, kind, x, y + (h - ih) / 2, iw, ih);
+      const gap = Math.round(1.5 * DPMM);
+      x += iw + gap; w -= iw + gap;
+    }
+    const sub = (d.sub || "").trim();
+    const tf = d.title ? fit(ctx, d.title, w, sub ? h * 0.62 : h, { weight: 800, maxLines: 2, lh: 1.02, min: 10 }) : null;
+    const th = tf ? blockH(tf.size, tf.lines.length, tf.lh) : 0;
+    const sf = sub ? fit(ctx, sub, w, h - th - 0.5 * DPMM, { weight: 500, max: tf ? tf.size * 0.55 : h, min: 9, maxLines: 2 }) : null;
+    if ((tf && tf.overflow) || (sf && sf.overflow)) warn("Text ist gekürzt, er passt nicht ganz aufs Label.");
+    const sh = sf ? blockH(sf.size, sf.lines.length, sf.lh) : 0;
+    const total = th + sh + (tf && sf ? 0.5 * DPMM : 0);
+    let top = y + Math.max(0, (h - total) / 2);
+    if (tf) { drawFit(ctx, tf, x, top, w, 0); top += th + 0.5 * DPMM; }
+    if (sf) drawFit(ctx, sf, x, top, w, 0);
   },
 
   filament(ctx, B, d, warn) {
