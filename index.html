@@ -1286,7 +1286,7 @@ async function initPrinter() {
 }
 function readyText() {
   return prFichero[prOpt.printer]
-    ? "Bereit. Fichero über Bluetooth: 14-mm-Etiketten (z. B. 30 × 14 mm), Schwärzung 1–5 hell, 6–10 mittel, 11–15 kräftig."
+    ? "Bereit. Fichero über " + (prOpt.printer.startsWith("bt:") ? "Bluetooth" : "USB") + ": 14-mm-Etiketten (z. B. 30 × 14 mm), Schwärzung 1–5 hell, 6–10 mittel, 11–15 kräftig."
     : "Bereit. Die Ausgabe geht als TSPL an die gewählte CUPS-Warteschlange.";
 }
 $("pPrinter").addEventListener("change", e => { prOpt.printer = e.target.value; persistPr(); setPStatus(readyText()); });

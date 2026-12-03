@@ -32,8 +32,9 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
   aber nicht. BLE (`FICHERO_…_BLE`, eigene Adresse) scheitert unter BlueZ mit „br-connection-not-supported“, daher
   SPP. Im Bild ist **1 = Schwarz** (nicht invertieren), 96 Punkte quer, eine Zeile = 12 Bytes.
   Ablauf und Bytes in `build_fichero()`. Dichte-Befehl ist `10 FF 10 00 nn` (ohne die `00` kommt `ER`).
-  Getestet mit 14×30-mm-Etiketten. Über USB legt CUPS eine Warteschlange `D11s` an; ob die
-  roh dasselbe Protokoll annimmt, ist ungetestet. Labelwerk benutzt Bluetooth.
+  Getestet mit 14×30-mm-Etiketten. Per USB (`09c5:0200`, „Memory Corp. Printer“) legt CUPS
+  selbst eine Warteschlange `D11s` mit falschem HP-Treiber an; benutzt wird die Raw-Warteschlange
+  `D11s_raw`, dieselben Bytes per `lp`, ohne Rückmeldungen. USB-Druck ist noch ungetestet.
 - Früher: Phomemo M220 (bis 80 mm breit), gedruckt über die Phomemo-App als PNG.
 
 ## Kopplung mit der Lagerverwaltung

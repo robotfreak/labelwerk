@@ -17,6 +17,10 @@ Starten:
 
 Fichero: einmal mit `bluetoothctl` koppeln (`pair` und `trust`), dann wird er
 automatisch gefunden (Name FICHERO_… oder D11s_…), sonst `--fichero MAC`.
+Per USB: Raw-Warteschlange anlegen, sie wird unter dem Namen D11s_raw erkannt
+(`--fichero-queue`):
+
+    lpadmin -p D11s_raw -E -v 'usb:///D11s?serial=...' -m raw
 """
 import argparse
 import base64
@@ -70,6 +74,13 @@ def find_fichero():
         if m and re.match(r"^(FICHERO|D11)", m.group(2), re.I) and not m.group(2).upper().endswith("_BLE"):
             return m.group(1).upper(), m.group(2)
     return None
+
+
+def fichero_queues(printers=None):
+    """CUPS-Warteschlangen, die das Fichero-Protokoll bekommen (USB)."""
+    printers = list_printers() if printers is None else printers
+    wanted = {q.strip() for q in ARGS.fichero_queue.split(",") if q.strip()}
+    return {q: f"Fichero (USB, {q})" for q in printers if q in wanted}
 
 
 def fichero_printers():
@@ -257,11 +268,13 @@ class Handler(SimpleHTTPRequestHandler):
             printers = list_printers()
             bt = fichero_printers()
             names = {p: p for p in printers}
+            names.update(fichero_queues(printers))
             names.update(bt)
             printers += list(bt)
+            fi = list(bt) + list(fichero_queues(printers))
             default = ARGS.printer if ARGS.printer in printers else (printers[0] if printers else "")
             return self._json(200, {"ok": True, "printers": printers, "names": names,
-                                    "fichero": {p: {"headMM": FICHERO_HEAD / 8, "maxMM": FICHERO_MAX_ACROSS / 8} for p in bt},
+                                    "fichero": {p: {"headMM": FICHERO_HEAD / 8, "maxMM": FICHERO_MAX_ACROSS / 8} for p in fi},
                                     "default": default,
                                     "inventory": ARGS.inventory or "", "logger": ARGS.logger or ""})
         if self.path.startswith("/api/inventory/locations"):
@@ -325,6 +338,7 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("Der Fichero ist nicht gekoppelt (bluetoothctl pair/trust)")
             elif printer not in list_printers():
                 raise ValueError(f"Drucker „{printer}“ ist in CUPS nicht vorhanden")
+            is_fichero_usb = not is_bt and printer in fichero_queues()
             labels = req.get("labels") or []
             if not (1 <= len(labels) <= MAX_LABELS):
                 raise ValueError("Keine oder zu viele Labels")
@@ -333,6 +347,9 @@ class Handler(SimpleHTTPRequestHandler):
             gap = max(0.0, min(10.0, float(req.get("gapMM", 2))))
             if is_bt:
                 steps = build_fichero(labels, copies, density)
+            elif is_fichero_usb:
+                # über CUPS nur in eine Richtung: keine Status- oder OK-Antworten
+                job = b"".join(d for _, d, _ in build_fichero(labels, copies, density))
             else:
                 job = build_tspl(labels, copies, density, gap, not ARGS.no_invert)
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
@@ -348,7 +365,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(500, {"error": str(e)})
             return self._json(200, {"ok": True, "job": "", "labels": len(labels), "copies": copies})
         if ARGS.dry_run:
-            out = ROOT / "last_job.tspl"
+            out = ROOT / ("last_job.fichero" if is_fichero_usb else "last_job.tspl")
             out.write_bytes(job)
             return self._json(200, {"ok": True, "job": f"Testlauf: {out.name}", "labels": len(labels), "copies": copies})
         try:
@@ -380,6 +397,8 @@ def main():
                    help="Adresse des Makerspace-Loggers, z. B. http://raspi500.local:8080 (oder LABELWERK_LOGGER)")
     p.add_argument("--fichero", default=os.getenv("LABELWERK_FICHERO", ""),
                    help="Bluetooth-Adresse (klassisch) des Fichero D11s; leer = gekoppelten suchen, off = aus")
+    p.add_argument("--fichero-queue", default=os.getenv("LABELWERK_FICHERO_QUEUE", "D11s_raw"),
+                   help="CUPS-Raw-Warteschlange(n) des Fichero per USB, durch Komma getrennt (Standard: D11s_raw)")
     p.add_argument("--dry-run", action="store_true", help="Nicht drucken, TSPL-Auftrag nach last_job.tspl schreiben")
     ARGS = p.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", ARGS.port), Handler)
@@ -388,7 +407,7 @@ def main():
         print(f"Lagerverwaltung: {ARGS.inventory}")
     if ARGS.logger:
         print(f"Makerspace-Logger: {ARGS.logger}")
-    for name in fichero_printers().values():
+    for name in list(fichero_printers().values()) + list(fichero_queues().values()):
         print(f"Bluetooth: {name}")
     try:
         srv.serve_forever()

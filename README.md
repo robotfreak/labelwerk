@@ -67,6 +67,14 @@ bzw. „Fichero“), ohne Handy-App und ohne Zusatzpakete über klassisches Blue
    der Druckerauswahl. Mit `--fichero MAC` lässt sich die Adresse vorgeben, mit `--fichero off`
    abschalten.
 
+**Per USB** (meldet sich als „Memory Corp. Printer“) geht es auch ohne Koppeln, über eine
+Raw-Warteschlange mit dem Namen `D11s_raw` (anderer Name: `--fichero-queue`). Über CUPS gibt es
+allerdings keine Rückmeldungen wie „kein Papier“.
+
+```bash
+lpadmin -p D11s_raw -E -v 'usb:///D11s?serial=…' -m raw
+```
+
 Der Druckkopf ist 12 mm breit (96 Punkte). Passende Größen sind 30 × 14, 40 × 14 und 50 × 14 mm.
 Querformat-Labels werden gedreht und quer mittig auf 12 mm beschnitten, deshalb den Rand bei
 mindestens 1,5 mm lassen. Schwärzung 1–5 = hell, 6–10 = mittel, 11–15 = kräftig.
