@@ -7,6 +7,7 @@ Label-Generator für Phomemo-Etikettendrucker (M220, PM-241-BT; 203 dpi, 8 Punkt
 - **Adresse**: Empfänger mit optionaler Absenderzeile
 - **Absender**: eigene Adresse für Briefe, mehrzeilig oder einzeilig, optional mit „Abs.“
 - **Gridfinity**: Symbol (Zylinder-, Sechskant-, Senk-, Linsenkopf- und Holzschraube, Gewindestift, Mutter, Unterlegscheibe, Federring, Gewindeeinsatz, Kugellager, Magnet) und Text wie `M3x10`, optional Unterzeile; passt auf 14-mm-Etiketten. Serie als Liste (`Text;Symbol;Unterzeile` pro Zeile) oder aus Gewinde und Längen (M3 + `6 8 10` → M3x6, M3x8, M3x10), als ZIP oder Direktdruck
+- **Elektronik**: Schaltzeichen (IC, Transistor NPN/PNP, MOSFET, Diode, Z-Diode, LED, Widerstand, Potentiometer, Kondensator, Elko, Spule, Quarz, Sicherung, Batterie, Taster, Schalter, Relais, Steckverbinder, Pfosten- und Buchsenleiste) und Text wie `10 kΩ` oder `BC547`, optional Unterzeile; Serie als Liste wie bei Gridfinity
 - **Lagerbox**: Boxtyp IKEA Samla (`SAM…`) oder Eurobox (`EUR…`), Bezeichnung, Datenbank-ID, Titel, Inhalt, Standort; QR-Code mit Vorgabe `loc_id:{dbid}` (`{dbid}` = Datenbank-ID, `{id}` = Bezeichnung). Serien per Muster (z. B. `SAM###`, DB-ID zählt optional mit) oder als Liste `Bezeichnung;DB-ID`, als ZIP oder Direktdruck
 - **Versand**: Absender, Empfänger, Versandart, Gewicht, Hinweise, Code-128-Barcode
 - **Filament**: Material, Hersteller, Farbe (als Raster), Temperaturen, Trocknung, Öffnungsdatum, optional QR

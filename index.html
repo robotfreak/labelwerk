@@ -284,13 +284,15 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
           <div class="btns"><button class="btn" id="sPrint" type="button" hidden>Serie drucken</button><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
         </div>
         <div class="series" id="gSeriesBox" hidden>
-          <p class="eyebrow" style="color:var(--accent)">Serie für Gridfinity</p>
+          <p class="eyebrow" style="color:var(--accent)" id="gSeriesTitle">Serie für Gridfinity</p>
+          <div id="gGenRow" style="display:contents">
           <div class="row3">
             <div class="f"><label for="gThread">Gewinde</label><input type="text" id="gThread" class="mono" placeholder="M3"></div>
             <div class="f" style="grid-column:span 2"><label for="gLengths">Längen (mm)</label><input type="text" id="gLengths" class="mono" placeholder="6 8 10 12 16 20"></div>
           </div>
           <div class="btns"><button class="btn" id="gGen" type="button">Zur Liste hinzufügen</button></div>
-          <div class="f"><label for="gList">Liste: ein Label pro Zeile</label><textarea id="gList" class="mono" rows="5" placeholder="M3x6&#10;M3x8&#10;M3;Mutter&#10;M3;Unterlegscheibe;DIN 125"></textarea><div class="hint" style="font-size:11.5px;color:var(--muted)">Text;Symbol;Unterzeile. Symbol und Unterzeile sind optional, ohne sie gelten die Angaben oben. Beim Symbol reicht der Anfang, z. B. <code>Mutter</code>, <code>Senk</code>, <code>Scheibe</code>.</div></div>
+          </div>
+          <div class="f"><label for="gList">Liste: ein Label pro Zeile</label><textarea id="gList" class="mono" rows="5" placeholder="M3x6&#10;M3x8&#10;M3;Mutter&#10;M3;Unterlegscheibe;DIN 125"></textarea><div class="hint" style="font-size:11.5px;color:var(--muted)">Text;Symbol;Unterzeile. Symbol und Unterzeile sind optional, ohne sie gelten die Angaben oben. Beim Symbol reicht der Anfang, z. B. <span id="gIconHint"><code>Mutter</code>, <code>Senk</code>, <code>Scheibe</code></span>.</div></div>
           <div class="btns"><button class="btn" id="gPrint" type="button" hidden>Serie drucken</button><button class="btn" id="gZip" type="button">Serie als ZIP speichern</button></div>
         </div>
       </div>
@@ -389,6 +391,14 @@ const TEMPLATES = {
       { id: "sub", label: "Unterzeile (optional, z. B. DIN 912 · A2)", def: "" }
     ]
   },
+  elec: {
+    name: "Elektronik", size: "30x14",
+    fields: [
+      { id: "icon", label: "Symbol", type: "select", options: ["IC", "Transistor NPN", "Transistor PNP", "MOSFET", "Diode", "Z-Diode", "LED", "Widerstand", "Potentiometer", "Kondensator", "Elko", "Spule", "Quarz", "Sicherung", "Batterie", "Taster", "Schalter", "Relais", "Steckverbinder", "Pfostenleiste", "Buchsenleiste", "Keins"], def: "Widerstand" },
+      { id: "title", label: "Text", def: "10 kΩ" },
+      { id: "sub", label: "Unterzeile (optional, z. B. 1/4 W · 1 %)", def: "" }
+    ]
+  },
   filament: {
     name: "Filament", size: "50x30",
     fields: [
@@ -426,7 +436,7 @@ function defaults(tpl) { const o = {}; TEMPLATES[tpl].fields.forEach(f => o[f.id
 let state = {
   tpl: "box", data: {}, size: {}, custom: {}, margin: 1.5, frame: false, rotate: false,
   series: { pattern: "SAM###", from: 1, to: 12 },
-  gseries: { list: "", thread: "M3", lengths: "6 8 10 12 16 20" }
+  gseries: { list: "", elist: "", thread: "M3", lengths: "6 8 10 12 16 20" }
 };
 // frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
 const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}", "loc_id:{dbid}"] }, filament: { qrData: [""] } };
@@ -471,7 +481,7 @@ function setFont(ctx, px, weight = 400, fam = "sans") { ctx.font = `${weight} ${
 function wrapText(ctx, text, maxW) {
   const out = [];
   for (const para of String(text).split("\n")) {
-    const words = para.split(/\s+/).filter(Boolean);
+    const words = para.split(/[^\S\u00a0]+/).filter(Boolean);   // geschütztes Leerzeichen trennt nicht
     if (!words.length) { out.push(""); continue; }
     let line = "";
     for (const w of words) {
@@ -669,6 +679,124 @@ function drawHardware(ctx, kind, x, y, w, h) {
   ctx.restore();
 }
 
+function iconLabel(ctx, B, d, warn, ratioOf, drawIcon) {
+  let { x, y, w, h } = B;
+  const kind = d.icon || "Keins";
+  if (kind !== "Keins") {
+    const ratio = ratioOf(kind);
+    let ih = h, iw = ih * ratio;
+    if (iw > w * 0.5) { iw = w * 0.5; ih = iw / ratio; }
+    drawIcon(ctx, kind, x, y + (h - ih) / 2, iw, ih);
+    const gap = Math.round(1.5 * DPMM);
+    x += iw + gap; w -= iw + gap;
+  }
+  const sub = (d.sub || "").trim();
+  // erst einzeilig versuchen ("10 kΩ" soll nicht umbrechen), zweizeilig nur wenn die Schrift sonst zu klein wird
+  const th0 = sub ? h * 0.62 : h;
+  const title = String(d.title || "").replace(/(\d)[ ]+(?=\D)/g, "$1\u00a0");   // Zahl und Einheit zusammenhalten
+  let tf = title ? fit(ctx, title, w, th0, { weight: 800, maxLines: 1, lh: 1.02, min: 10 }) : null;
+  if (tf && (tf.overflow || tf.size < th0 * 0.42)) {
+    const t2 = fit(ctx, title, w, th0, { weight: 800, maxLines: 2, lh: 1.02, min: 10 });
+    if (!t2.overflow && t2.size > tf.size * 1.25) tf = t2;
+  }
+  const th = tf ? blockH(tf.size, tf.lines.length, tf.lh) : 0;
+  const sf = sub ? fit(ctx, sub, w, h - th - 0.5 * DPMM, { weight: 500, max: tf ? tf.size * 0.55 : h, min: 9, maxLines: 2 }) : null;
+  if ((tf && tf.overflow) || (sf && sf.overflow)) warn("Text ist gekürzt, er passt nicht ganz aufs Label.");
+  const sh = sf ? blockH(sf.size, sf.lines.length, sf.lh) : 0;
+  const total = th + sh + (tf && sf ? 0.5 * DPMM : 0);
+  let top = y + Math.max(0, (h - total) / 2);
+  if (tf) { drawFit(ctx, tf, x, top, w, 0); top += th + 0.5 * DPMM; }
+  if (sf) drawFit(ctx, sf, x, top, w, 0);
+}
+
+/* ---------- Elektronik-Symbole (Schaltzeichen nach DIN/IEC, gezeichnet in 100 Einheiten Höhe) ---------- */
+const ELEC = (() => {
+  const L = (c, ...pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
+  const poly = (c, ...pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
+  const thick = (c, f, w = 11) => { const o = c.lineWidth; c.lineWidth = w; f(); c.lineWidth = o; };
+  const dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+  const ring = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); };
+  const arrow = (c, x1, y1, x2, y2, a = 13) => {   // Linie mit gefüllter Spitze bei (x2,y2)
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    L(c, x1, y1, x2 - Math.cos(ang) * a * 0.8, y2 - Math.sin(ang) * a * 0.8);
+    poly(c, x2, y2, x2 - a * Math.cos(ang - 0.45), y2 - a * Math.sin(ang - 0.45), x2 - a * Math.cos(ang + 0.45), y2 - a * Math.sin(ang + 0.45));
+  };
+  const diode = (c, y0 = 50, s = 30) => { L(c, 0, y0, 70, y0); L(c, 130, y0, 200, y0); poly(c, 72, y0 - s, 72, y0 + s, 128, y0); thick(c, () => L(c, 128, y0 - s, 128, y0 + s)); };
+  const resistor = c => { L(c, 0, 50, 52, 50); L(c, 148, 50, 200, 50); c.strokeRect(52, 32, 96, 36); };
+  const npn = (c, pnp) => {
+    ring(c, 62, 50, 44);
+    L(c, 0, 50, 44, 50); thick(c, () => L(c, 44, 26, 44, 74));
+    L(c, 44, 38, 80, 16, 80, 0);
+    if (pnp) { L(c, 80, 84, 80, 100); arrow(c, 80, 84, 47, 63); }
+    else { L(c, 80, 84, 80, 100); arrow(c, 44, 62, 80, 84); }
+  };
+  return {
+    "IC": { r: 1.5, d: c => {
+      c.fillRect(25, 16, 100, 68);
+      for (let i = 0; i < 4; i++) { c.fillRect(33 + i * 25, 2, 10, 14); c.fillRect(33 + i * 25, 84, 10, 14); }
+      c.save(); c.fillStyle = "#fff"; c.beginPath(); c.arc(25, 50, 11, -Math.PI / 2, Math.PI / 2); c.fill(); dot(c, 40, 72, 5); c.restore();
+    } },
+    "Transistor NPN": { r: 1.1, d: c => npn(c, false) },
+    "Transistor PNP": { r: 1.1, d: c => npn(c, true) },
+    "MOSFET": { r: 1.1, d: c => {
+      L(c, 0, 72, 34, 72); thick(c, () => L(c, 34, 24, 34, 76), 8);
+      thick(c, () => { L(c, 48, 18, 48, 38); L(c, 48, 42, 48, 58); L(c, 48, 62, 48, 82); }, 8);
+      L(c, 48, 28, 86, 28, 86, 0); L(c, 48, 72, 86, 72, 86, 100); L(c, 86, 50, 86, 72);
+      arrow(c, 86, 50, 51, 50);
+    } },
+    "Diode": { r: 2, d: c => diode(c) },
+    "Z-Diode": { r: 2, d: c => { diode(c); L(c, 128, 20, 116, 12); L(c, 128, 80, 140, 88); } },
+    "LED": { r: 2, d: c => { diode(c, 62, 26); arrow(c, 100, 28, 122, 6, 11); arrow(c, 120, 36, 142, 14, 11); } },
+    "Widerstand": { r: 2, d: resistor },
+    "Potentiometer": { r: 2, d: c => { resistor(c); arrow(c, 72, 94, 132, 6); } },
+    "Kondensator": { r: 2, d: c => { L(c, 0, 50, 88, 50); L(c, 112, 50, 200, 50); thick(c, () => { L(c, 88, 14, 88, 86); L(c, 112, 14, 112, 86); }); } },
+    "Elko": { r: 2, d: c => {
+      L(c, 0, 50, 88, 50); L(c, 116, 50, 200, 50); thick(c, () => L(c, 88, 14, 88, 86)); c.fillRect(106, 14, 13, 72);
+      thick(c, () => { L(c, 62, 22, 78, 22); L(c, 70, 14, 70, 30); }, 5);
+    } },
+    "Spule": { r: 2, d: c => {
+      L(c, 0, 60, 40, 60); L(c, 160, 60, 200, 60);
+      c.beginPath(); for (let i = 0; i < 4; i++) c.arc(55 + i * 30, 60, 15, Math.PI, 0); c.stroke();
+    } },
+    "Quarz": { r: 2, d: c => { L(c, 0, 50, 72, 50); L(c, 128, 50, 200, 50); thick(c, () => { L(c, 72, 18, 72, 82); L(c, 128, 18, 128, 82); }, 8); c.strokeRect(86, 24, 28, 52); } },
+    "Sicherung": { r: 2, d: c => { L(c, 0, 50, 200, 50); c.strokeRect(52, 32, 96, 36); } },
+    "Batterie": { r: 2, d: c => {
+      L(c, 0, 50, 90, 50); L(c, 112, 50, 200, 50); thick(c, () => L(c, 90, 12, 90, 88), 6); c.fillRect(106, 30, 12, 40);
+      thick(c, () => { L(c, 62, 16, 78, 16); L(c, 70, 8, 70, 24); }, 5);
+    } },
+    "Taster": { r: 2, d: c => {
+      L(c, 0, 78, 46, 78); L(c, 154, 78, 200, 78); ring(c, 52, 78, 6); ring(c, 148, 78, 6);
+      thick(c, () => L(c, 40, 52, 160, 52), 8); L(c, 100, 52, 100, 14); thick(c, () => L(c, 80, 14, 120, 14), 8);
+    } },
+    "Schalter": { r: 2, d: c => {
+      L(c, 0, 72, 46, 72); L(c, 154, 72, 200, 72); ring(c, 52, 72, 6); ring(c, 148, 72, 6);
+      thick(c, () => L(c, 56, 68, 146, 22), 8);
+    } },
+    "Relais": { r: 2, d: c => { L(c, 0, 50, 60, 50); L(c, 140, 50, 200, 50); c.strokeRect(60, 18, 80, 64); L(c, 60, 82, 140, 18); } },
+    "Steckverbinder": { r: 1.5, d: c => {
+      c.strokeRect(10, 30, 130, 58); c.strokeRect(52, 14, 46, 16);
+      for (let i = 0; i < 3; i++) c.fillRect(26 + i * 38, 48, 22, 24);
+    } },
+    "Pfostenleiste": { r: 2, d: c => {
+      c.fillRect(8, 56, 184, 22);
+      for (let i = 0; i < 5; i++) c.fillRect(25 + i * 36, 4, 10, 92);
+    } },
+    "Buchsenleiste": { r: 2, d: c => {
+      c.lineWidth = 8; c.strokeRect(8, 26, 184, 48); c.lineWidth = 7;
+      for (let i = 0; i < 5; i++) c.fillRect(19 + i * 36, 40, 18, 20);
+    } }
+  };
+})();
+function drawElectronic(ctx, kind, x, y, w, h) {
+  const e = ELEC[kind]; if (!e) return;
+  const sc = Math.min(h / 100, w / (e.r * 100));
+  ctx.save();
+  ctx.translate(x + (w - e.r * 100 * sc) / 2, y + (h - 100 * sc) / 2); ctx.scale(sc, sc);
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineWidth = 7; ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+  e.d(ctx);
+  ctx.restore();
+}
+
 /* ---------- templates ---------- */
 const DRAW = {
   address(ctx, B, d, warn) {
@@ -826,28 +954,8 @@ const DRAW = {
     }
   },
 
-  grid(ctx, B, d, warn) {
-    let { x, y, w, h } = B;
-    const kind = d.icon || "Keins";
-    if (kind !== "Keins") {
-      const ratio = HW_WIDE.has(kind) ? 1.9 : 1;
-      let ih = h, iw = ih * ratio;
-      if (iw > w * 0.5) { iw = w * 0.5; ih = iw / ratio; }
-      drawHardware(ctx, kind, x, y + (h - ih) / 2, iw, ih);
-      const gap = Math.round(1.5 * DPMM);
-      x += iw + gap; w -= iw + gap;
-    }
-    const sub = (d.sub || "").trim();
-    const tf = d.title ? fit(ctx, d.title, w, sub ? h * 0.62 : h, { weight: 800, maxLines: 2, lh: 1.02, min: 10 }) : null;
-    const th = tf ? blockH(tf.size, tf.lines.length, tf.lh) : 0;
-    const sf = sub ? fit(ctx, sub, w, h - th - 0.5 * DPMM, { weight: 500, max: tf ? tf.size * 0.55 : h, min: 9, maxLines: 2 }) : null;
-    if ((tf && tf.overflow) || (sf && sf.overflow)) warn("Text ist gekürzt, er passt nicht ganz aufs Label.");
-    const sh = sf ? blockH(sf.size, sf.lines.length, sf.lh) : 0;
-    const total = th + sh + (tf && sf ? 0.5 * DPMM : 0);
-    let top = y + Math.max(0, (h - total) / 2);
-    if (tf) { drawFit(ctx, tf, x, top, w, 0); top += th + 0.5 * DPMM; }
-    if (sf) drawFit(ctx, sf, x, top, w, 0);
-  },
+  grid(ctx, B, d, warn) { iconLabel(ctx, B, d, warn, k => HW_WIDE.has(k) ? 1.9 : 1, drawHardware); },
+  elec(ctx, B, d, warn) { iconLabel(ctx, B, d, warn, k => (ELEC[k] || {}).r || 1, drawElectronic); },
 
   filament(ctx, B, d, warn) {
     let { x, y, w, h } = B;
@@ -1017,8 +1125,16 @@ function syncGlobal() {
   $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
   $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
   $("sDbFrom").value = state.series.dbFrom || ""; $("sList").value = state.series.list || "";
-  $("gSeriesBox").hidden = state.tpl !== "grid";
-  $("gThread").value = state.gseries.thread; $("gLengths").value = state.gseries.lengths; $("gList").value = state.gseries.list;
+  const isIconTpl = state.tpl === "grid" || state.tpl === "elec";
+  $("gSeriesBox").hidden = !isIconTpl;
+  if (isIconTpl) {
+    const el = state.tpl === "elec";
+    $("gSeriesTitle").textContent = el ? "Serie für das Elektroniklager" : "Serie für Gridfinity";
+    $("gGenRow").hidden = el; $("gGenRow").style.display = el ? "none" : "contents";
+    $("gList").placeholder = el ? "10 kΩ\n100 nF;Kondensator\nBC547;NPN;TO-92\nNE555;IC;DIP-8" : "M3x6\nM3x8\nM3;Mutter\nM3;Unterlegscheibe;DIN 125";
+    $("gIconHint").innerHTML = el ? "<code>NPN</code>, <code>Elko</code>, <code>Pfosten</code>" : "<code>Mutter</code>, <code>Senk</code>, <code>Scheibe</code>";
+  }
+  $("gThread").value = state.gseries.thread; $("gLengths").value = state.gseries.lengths; $("gList").value = gListText();
   renderSources();
   renderContacts();
 }
@@ -1111,7 +1227,9 @@ $("sDbFrom").addEventListener("input", e => { state.series.dbFrom = e.target.val
 $("sList").addEventListener("input", e => { state.series.list = e.target.value; persist(); });
 $("gThread").addEventListener("input", e => { state.gseries.thread = e.target.value; persist(); });
 $("gLengths").addEventListener("input", e => { state.gseries.lengths = e.target.value; persist(); });
-$("gList").addEventListener("input", e => { state.gseries.list = e.target.value; persist(); });
+function gListKey() { return state.tpl === "elec" ? "elist" : "list"; }
+function gListText() { return state.gseries[gListKey()] || ""; }
+$("gList").addEventListener("input", e => { state.gseries[gListKey()] = e.target.value; persist(); });
 $("gGen").addEventListener("click", () => {
   const t = state.gseries.thread.trim(), ls = state.gseries.lengths.split(/[\s,;]+/).filter(Boolean);
   if (!t || !ls.length) { toast("Gewinde und Längen angeben, z. B. M3 und 6 8 10."); return; }
@@ -1199,14 +1317,14 @@ function seriesItems() {
 }
 
 // Gridfinity-Serie: Zeilen "Text;Symbol;Unterzeile"
-function gridIcon(name) {
-  const opts = TEMPLATES.grid.fields.find(f => f.id === "icon").options, q = name.trim().toLowerCase();
+function gridIcon(name, tpl = state.tpl) {
+  const opts = TEMPLATES[tpl].fields.find(f => f.id === "icon").options, q = name.trim().toLowerCase();
   if (!q) return null;
   return opts.find(o => o.toLowerCase() === q) || opts.find(o => o.toLowerCase().startsWith(q)) || opts.find(o => o.toLowerCase().includes(q)) || null;
 }
 function gridItems() {
   const bad = [];
-  const items = String(state.gseries.list || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+  const items = gListText().split("\n").map(l => l.trim()).filter(Boolean).map(l => {
     const [title, icon = "", sub] = l.split(/\s*[;\t]\s*/);
     const it = { title };
     if (icon.trim()) { const m = gridIcon(icon); if (m) it.icon = m; else bad.push(icon.trim()); }
@@ -1225,15 +1343,15 @@ $("gZip").addEventListener("click", async () => {
   try {
     const zip = new JSZip(), sz = currentSize(), used = new Map();
     for (const [k, it] of items.entries()) {
-      const d = Object.assign({}, state.data.grid, it);
-      const { canvas } = render("grid", d, sz);
-      let base = slug(d.title + (it.icon ? "-" + it.icon : "")) || "gridfinity-" + (k + 1);
+      const d = Object.assign({}, state.data[state.tpl], it);
+      const { canvas } = render(state.tpl, d, sz);
+      let base = slug(d.title + (it.icon ? "-" + it.icon : "")) || state.tpl + "-" + (k + 1);
       const c = (used.get(base) || 0) + 1; used.set(base, c);
       if (c > 1) base += "-" + c;
       zip.file(base + ".png", await toBlob(forExport(canvas)));
     }
     const blob = await zip.generateAsync({ type: "blob" });
-    await saveFile(`gridfinity-serie_${slug(items[0].title)}-${slug(items[items.length - 1].title)}_${sz.w}x${sz.h}.zip`, blob);
+    await saveFile(`${state.tpl === "elec" ? "elektronik" : "gridfinity"}-serie_${slug(items[0].title)}-${slug(items[items.length - 1].title)}_${sz.w}x${sz.h}.zip`, blob);
   } finally { btn.disabled = false; btn.textContent = "Serie als ZIP speichern"; }
 });
 
@@ -1570,7 +1688,7 @@ $("gPrint").addEventListener("click", () => {
   if (!items.length) { toast("Die Liste ist leer."); return; }
   if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
   const sz = currentSize();
-  printCanvases(items.map(it => render("grid", Object.assign({}, state.data.grid, it), sz).canvas), `${items.length} Labels`);
+  printCanvases(items.map(it => render(state.tpl, Object.assign({}, state.data[state.tpl], it), sz).canvas), `${items.length} Labels`);
 });
 $("ctPrint").addEventListener("click", () => {
   const ids = [...ctSelected].filter(i => contacts[i]);
