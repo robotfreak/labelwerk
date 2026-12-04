@@ -283,6 +283,16 @@ input.mono { font-family: var(--f-mono); font-size: 13px; }
           <div class="f"><label for="sList">Oder Liste: Bezeichnung;Datenbank-ID pro Zeile</label><textarea id="sList" class="mono" rows="3" placeholder="EUR014;42&#10;EUR015;57&#10;SAM003;61"></textarea><div class="hint" style="font-size:11.5px;color:var(--muted)">Ist die Liste gefüllt, gilt sie statt Muster und Bereich. Trennzeichen ; , oder Tab.</div></div>
           <div class="btns"><button class="btn" id="sPrint" type="button" hidden>Serie drucken</button><button class="btn" id="saveZip" type="button">Serie als ZIP speichern</button></div>
         </div>
+        <div class="series" id="gSeriesBox" hidden>
+          <p class="eyebrow" style="color:var(--accent)">Serie für Gridfinity</p>
+          <div class="row3">
+            <div class="f"><label for="gThread">Gewinde</label><input type="text" id="gThread" class="mono" placeholder="M3"></div>
+            <div class="f" style="grid-column:span 2"><label for="gLengths">Längen (mm)</label><input type="text" id="gLengths" class="mono" placeholder="6 8 10 12 16 20"></div>
+          </div>
+          <div class="btns"><button class="btn" id="gGen" type="button">Zur Liste hinzufügen</button></div>
+          <div class="f"><label for="gList">Liste: ein Label pro Zeile</label><textarea id="gList" class="mono" rows="5" placeholder="M3x6&#10;M3x8&#10;M3;Mutter&#10;M3;Unterlegscheibe;DIN 125"></textarea><div class="hint" style="font-size:11.5px;color:var(--muted)">Text;Symbol;Unterzeile. Symbol und Unterzeile sind optional, ohne sie gelten die Angaben oben. Beim Symbol reicht der Anfang, z. B. <code>Mutter</code>, <code>Senk</code>, <code>Scheibe</code>.</div></div>
+          <div class="btns"><button class="btn" id="gPrint" type="button" hidden>Serie drucken</button><button class="btn" id="gZip" type="button">Serie als ZIP speichern</button></div>
+        </div>
       </div>
 
       <div class="panel howto">
@@ -415,7 +425,8 @@ const STORE_KEY = "labelwerk.v1";
 function defaults(tpl) { const o = {}; TEMPLATES[tpl].fields.forEach(f => o[f.id] = f.def); return o; }
 let state = {
   tpl: "box", data: {}, size: {}, custom: {}, margin: 1.5, frame: false, rotate: false,
-  series: { pattern: "SAM###", from: 1, to: 12 }
+  series: { pattern: "SAM###", from: 1, to: 12 },
+  gseries: { list: "", thread: "M3", lengths: "6 8 10 12 16 20" }
 };
 // frühere Standardwerte, die durch neue Vorgaben ersetzt werden, wenn sie unverändert gespeichert sind
 const OLD_DEFAULTS = { box: { id: ["BOX-014"], qrData: ["{id}", "loc_id:{id}", "loc_id:{dbid}"] }, filament: { qrData: [""] } };
@@ -434,6 +445,7 @@ try {
     }
     if (TEMPLATES[saved.tpl]) state.tpl = saved.tpl;
     ["margin", "frame", "rotate"].forEach(k => { if (k in saved) state[k] = saved[k]; });
+    if (saved.gseries) Object.assign(state.gseries, saved.gseries);
     if (saved.series) {
       Object.assign(state.series, saved.series);
       if (state.series.pattern === "BOX-###") state.series.pattern = "SAM###";
@@ -1005,6 +1017,8 @@ function syncGlobal() {
   $("seriesBox").hidden = !TEMPLATES[state.tpl].series;
   $("sPattern").value = state.series.pattern; $("sFrom").value = state.series.from; $("sTo").value = state.series.to;
   $("sDbFrom").value = state.series.dbFrom || ""; $("sList").value = state.series.list || "";
+  $("gSeriesBox").hidden = state.tpl !== "grid";
+  $("gThread").value = state.gseries.thread; $("gLengths").value = state.gseries.lengths; $("gList").value = state.gseries.list;
   renderSources();
   renderContacts();
 }
@@ -1095,6 +1109,17 @@ $("sFrom").addEventListener("input", e => { state.series.from = +e.target.value 
 $("sTo").addEventListener("input", e => { state.series.to = +e.target.value || 0; persist(); });
 $("sDbFrom").addEventListener("input", e => { state.series.dbFrom = e.target.value.trim(); persist(); });
 $("sList").addEventListener("input", e => { state.series.list = e.target.value; persist(); });
+$("gThread").addEventListener("input", e => { state.gseries.thread = e.target.value; persist(); });
+$("gLengths").addEventListener("input", e => { state.gseries.lengths = e.target.value; persist(); });
+$("gList").addEventListener("input", e => { state.gseries.list = e.target.value; persist(); });
+$("gGen").addEventListener("click", () => {
+  const t = state.gseries.thread.trim(), ls = state.gseries.lengths.split(/[\s,;]+/).filter(Boolean);
+  if (!t || !ls.length) { toast("Gewinde und Längen angeben, z. B. M3 und 6 8 10."); return; }
+  const lines = ls.map(l => `${t}x${l}`);
+  const cur = state.gseries.list.replace(/\s+$/, "");
+  state.gseries.list = (cur ? cur + "\n" : "") + lines.join("\n");
+  $("gList").value = state.gseries.list; persist();
+});
 window.addEventListener("resize", schedule);
 
 /* ---------- saving ---------- */
@@ -1172,6 +1197,45 @@ function seriesItems() {
   }
   return out;
 }
+
+// Gridfinity-Serie: Zeilen "Text;Symbol;Unterzeile"
+function gridIcon(name) {
+  const opts = TEMPLATES.grid.fields.find(f => f.id === "icon").options, q = name.trim().toLowerCase();
+  if (!q) return null;
+  return opts.find(o => o.toLowerCase() === q) || opts.find(o => o.toLowerCase().startsWith(q)) || opts.find(o => o.toLowerCase().includes(q)) || null;
+}
+function gridItems() {
+  const bad = [];
+  const items = String(state.gseries.list || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const [title, icon = "", sub] = l.split(/\s*[;\t]\s*/);
+    const it = { title };
+    if (icon.trim()) { const m = gridIcon(icon); if (m) it.icon = m; else bad.push(icon.trim()); }
+    if (sub !== undefined) it.sub = sub;
+    return it;
+  });
+  if (bad.length) toast(`Unbekanntes Symbol: ${[...new Set(bad)].join(", ")}. Dort gilt das Symbol oben.`);
+  return items;
+}
+$("gZip").addEventListener("click", async () => {
+  const items = gridItems();
+  if (!items.length) { toast("Die Liste ist leer."); return; }
+  if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
+  if (typeof JSZip !== "function") { toast("ZIP-Bibliothek nicht geladen."); return; }
+  const btn = $("gZip"); btn.disabled = true; btn.textContent = "Erzeuge …";
+  try {
+    const zip = new JSZip(), sz = currentSize(), used = new Map();
+    for (const [k, it] of items.entries()) {
+      const d = Object.assign({}, state.data.grid, it);
+      const { canvas } = render("grid", d, sz);
+      let base = slug(d.title + (it.icon ? "-" + it.icon : "")) || "gridfinity-" + (k + 1);
+      const c = (used.get(base) || 0) + 1; used.set(base, c);
+      if (c > 1) base += "-" + c;
+      zip.file(base + ".png", await toBlob(forExport(canvas)));
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    await saveFile(`gridfinity-serie_${slug(items[0].title)}-${slug(items[items.length - 1].title)}_${sz.w}x${sz.h}.zip`, blob);
+  } finally { btn.disabled = false; btn.textContent = "Serie als ZIP speichern"; }
+});
 
 let toastTimer;
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 3200); }
@@ -1440,7 +1504,7 @@ async function initPrinter() {
     $("pCopies").value = prOpt.copies; $("pDensity").value = prOpt.density;
     printerReady = true;
     invList.setUrl(j.inventory); flmList.setUrl(j.logger);
-    $("printBox").hidden = false; $("sPrint").hidden = false; $("ctPrint").hidden = false;
+    $("printBox").hidden = false; $("sPrint").hidden = false; $("gPrint").hidden = false; $("ctPrint").hidden = false;
     $("helperHint").hidden = true;
     $("savePng").classList.remove("primary");
     setPStatus(readyText());
@@ -1474,7 +1538,7 @@ async function printCanvases(canvases, what) {
     return;
   }
   printing = true;
-  const btns = ["printNow", "sPrint", "ctPrint", "invPrint", "flmPrint"].map($);
+  const btns = ["printNow", "sPrint", "gPrint", "ctPrint", "invPrint", "flmPrint"].map($);
   btns.forEach(b => b.disabled = true);
   setPStatus(`Sende ${what} …`);
   try {
@@ -1490,7 +1554,7 @@ async function printCanvases(canvases, what) {
     setPStatus(e instanceof TypeError ? "Druckhelfer nicht erreichbar. Läuft print_server.py noch?" : String(e.message || e), "err");
   } finally {
     printing = false;
-    $("printNow").disabled = false; $("sPrint").disabled = false; updateCtBar(); invList.bar(); flmList.bar();
+    $("printNow").disabled = false; $("sPrint").disabled = false; $("gPrint").disabled = false; updateCtBar(); invList.bar(); flmList.bar();
   }
 }
 $("printNow").addEventListener("click", () => { if (lastCanvas) printCanvases([lastCanvas], "1 Label"); });
@@ -1500,6 +1564,13 @@ $("sPrint").addEventListener("click", () => {
   if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
   const sz = currentSize();
   printCanvases(items.map(it => render("box", Object.assign({}, state.data.box, it), sz).canvas), `${items.length} Labels`);
+});
+$("gPrint").addEventListener("click", () => {
+  const items = gridItems();
+  if (!items.length) { toast("Die Liste ist leer."); return; }
+  if (items.length > 500) { toast("Höchstens 500 Labels pro Serie."); return; }
+  const sz = currentSize();
+  printCanvases(items.map(it => render("grid", Object.assign({}, state.data.grid, it), sz).canvas), `${items.length} Labels`);
 });
 $("ctPrint").addEventListener("click", () => {
   const ids = [...ctSelected].filter(i => contacts[i]);
