@@ -591,6 +591,11 @@ function ditherCircle(ctx, cx, cy, r, hex) {
 /* ---------- Kleinteile-Symbole (Gridfinity) ---------- */
 const HW_WIDE = new Set(["Zylinderschraube", "Sechskantschraube", "Senkschraube", "Linsenkopfschraube", "Holzschraube", "Gewindestift"]);
 function drawHardware(ctx, kind, x, y, w, h) {
+  if (HW_WIDE.has(kind) && h > w) {   // hochkant: liegend zeichnen und um 90° drehen, Kopf oben
+    ctx.save(); ctx.translate(x + w, y); ctx.rotate(Math.PI / 2);
+    drawHardware(ctx, kind, 0, 0, h, w);
+    ctx.restore(); return;
+  }
   const lw = Math.max(2, Math.round(h * 0.07));
   ctx.save();
   ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.lineCap = "butt";
@@ -954,7 +959,7 @@ const DRAW = {
     }
   },
 
-  grid(ctx, B, d, warn) { iconLabel(ctx, B, d, warn, k => HW_WIDE.has(k) ? 1.9 : 1, drawHardware); },
+  grid(ctx, B, d, warn) { iconLabel(ctx, B, d, warn, k => HW_WIDE.has(k) ? 1 / 1.9 : 1, drawHardware); },   // Schrauben hochkant
   elec(ctx, B, d, warn) { iconLabel(ctx, B, d, warn, k => (ELEC[k] || {}).r || 1, drawElectronic); },
 
   filament(ctx, B, d, warn) {
