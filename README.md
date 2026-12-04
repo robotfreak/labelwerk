@@ -78,6 +78,20 @@ allerdings keine Rückmeldungen wie „kein Papier“.
 lpadmin -p D11s_raw -E -v 'usb:///D11s?serial=…' -m raw
 ```
 
+**Auf einem anderen Rechner (z. B. Raspberry Pi)** muss das auf diesem Rechner noch einmal eingerichtet werden:
+Die Bluetooth-Kopplung gilt nur für den Rechner, auf dem sie gemacht wurde. Die USB-Warteschlange legt CUPS
+nicht von selbst an (die automatische `D11s` hat einen falschen Treiber).
+
+```bash
+lsusb | grep 09c5          # sieht der Rechner den Drucker?
+lpinfo -v | grep -i d11s   # Geräte-URI, z. B. usb://…/D11s?serial=…
+sudo lpadmin -p D11s_raw -E -v 'usb:///D11s?serial=…' -m raw
+lpstat -e                  # D11s_raw muss auftauchen
+```
+
+Danach `print_server.py` neu starten. Er braucht `lpstat`/`lp` bzw. `bluetoothctl` auf dem Rechner selbst,
+in einem Docker-Container findet er den Fichero deshalb nicht.
+
 Der Druckkopf ist 12 mm breit (96 Punkte). Passende Größen sind 30 × 14, 40 × 14 und 50 × 14 mm.
 Querformat-Labels werden gedreht und quer mittig auf 12 mm beschnitten, deshalb den Rand bei
 mindestens 1,5 mm lassen. Schwärzung 1–5 = hell, 6–10 = mittel, 11–15 = kräftig.
