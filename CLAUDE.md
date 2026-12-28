@@ -48,8 +48,8 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
   solche Links unter `/labelwerk/<id>`.
 - Mit `--inventory https://raspi500.local:15000 --ca ca.crt` holt der Druckserver `/api/locations`.
   `ca.crt` ist das CA-Zertifikat des Caddy auf dem Raspi (`http://raspi500.local/ca.crt`, siehe
-  `https/` in `robotfreak/makerspace-verwaltung`) und gilt auch für den Logger. Direkt auf Port 5000
-  hat die App ein selbst signiertes Zertifikat: `--inventory-cert cert.pem` oder `--inventory-insecure`.
+  `https/` in `robotfreak/makerspace-verwaltung`) und gilt auch für den Logger. Port 5000 der App
+  ist nur auf dem Raspi selbst erreichbar, ohne HTTPS.
 - Ändert sich das JSON von `/api/locations` (Felder `id`, `name`, `description`, `full_path`,
   `parent_path`, `item_count`, `items`), muss `locToData()` in `index.html` mitziehen.
 

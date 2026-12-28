@@ -114,8 +114,7 @@ Protokoll: [0xMH/fichero-printer](https://github.com/0xMH/fichero-printer).
 
   Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_CA`. Den HTTPS-Zugang auf dem Raspi richtet
   `https/` in [makerspace-verwaltung](https://github.com/robotfreak/makerspace-verwaltung) ein.
-  Ohne ihn geht weiterhin `https://raspi500.local:5000` direkt, mit `--inventory-cert cert.pem`
-  oder `--inventory-insecure`.
+  Direkt auf Port 5000 ist die Lagerverwaltung von anderen Rechnern aus nicht mehr erreichbar.
 
 Der QR-Code enthält standardmäßig `inv_loc:{dbid}`, das Format, das der Scanner der
 Lagerverwaltung erkennt.
