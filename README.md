@@ -78,7 +78,7 @@ allerdings keine Rückmeldungen wie „kein Papier“.
 lpadmin -p D11s_raw -E -v 'usb:///D11s?serial=…' -m raw
 ```
 
-**Auf einem anderen Rechner (z. B. Raspberry Pi)** muss das auf diesem Rechner noch einmal eingerichtet werden:
+**Auf einem anderen Rechner** muss das auf diesem Rechner noch einmal eingerichtet werden:
 Die Bluetooth-Kopplung gilt nur für den Rechner, auf dem sie gemacht wurde. Die USB-Warteschlange legt CUPS
 nicht von selbst an (die automatische `D11s` hat einen falschen Treiber).
 
@@ -108,11 +108,11 @@ Protokoll: [0xMH/fichero-printer](https://github.com/0xMH/fichero-printer).
   durchsuchbare Liste zum Übernehmen, Drucken oder als ZIP.
 
   ```bash
-  curl -o ca.crt http://raspi500.local/ca.crt     # einmalig: CA-Zertifikat des Raspi holen
-  python3 print_server.py --inventory https://raspi500.local:15000 --ca ca.crt
+  curl -o ca.crt http://mein-server.local/ca.crt     # einmalig: CA-Zertifikat des Servers holen
+  python3 print_server.py --inventory https://mein-server.local:15000 --ca ca.crt
   ```
 
-  Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_CA`. Den HTTPS-Zugang auf dem Raspi richtet
+  Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_CA`. Den HTTPS-Zugang auf dem Server richtet
   `https/` in [makerspace-verwaltung](https://github.com/robotfreak/makerspace-verwaltung) ein.
   Direkt auf Port 5000 ist die Lagerverwaltung von anderen Rechnern aus nicht mehr erreichbar.
 
@@ -128,8 +128,8 @@ Lagerverwaltung erkennt.
   oder als ZIP.
 
   ```bash
-  python3 print_server.py --logger https://raspi500.local:18080 \
-      --inventory https://raspi500.local:15000 --ca ca.crt
+  python3 print_server.py --logger https://mein-server.local:18080 \
+      --inventory https://mein-server.local:15000 --ca ca.crt
   ```
 
 Der optionale QR-Code auf Filament-Labels enthält standardmäßig `filament:{fid}`

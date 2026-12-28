@@ -305,7 +305,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("Antwort ist keine Liste")
         except ssl.SSLError as e:
             return self._json(502, {"error": f"Zertifikat von {label} wird nicht akzeptiert ({e.reason}). "
-                                             "Starte mit --ca ca.crt (CA-Zertifikat des Raspi)."})
+                                             "Starte mit --ca ca.crt (CA-Zertifikat des Servers)."})
         except Exception as e:
             return self._json(502, {"error": f"{label} nicht erreichbar: {e}"})
         return self._json(200, data)
@@ -388,15 +388,15 @@ def main():
     # deshalb wird standardmäßig invertiert.
     p.add_argument("--no-invert", action="store_true", help="Nicht invertieren (für Drucker, bei denen 1 = Schwarz ist)")
     p.add_argument("--inventory", default=os.getenv("LABELWERK_INVENTORY", ""),
-                   help="Adresse der Lagerverwaltung, z. B. https://raspi500.local:15000 (oder LABELWERK_INVENTORY)")
+                   help="Adresse der Lagerverwaltung, z. B. https://mein-server.local:15000 (oder LABELWERK_INVENTORY)")
     p.add_argument("--ca", default=os.getenv("LABELWERK_CA", ""),
-                   help="CA-Zertifikat für Lagerverwaltung und Logger, z. B. ca.crt vom Raspi (oder LABELWERK_CA)")
+                   help="CA-Zertifikat für Lagerverwaltung und Logger, z. B. ca.crt vom Server (oder LABELWERK_CA)")
     p.add_argument("--inventory-cert", default=os.getenv("LABELWERK_INVENTORY_CERT", ""),
                    help="Zertifikat (cert.pem) der Lagerverwaltung, dem vertraut werden soll")
     p.add_argument("--inventory-insecure", action="store_true",
                    help="Zertifikat der Lagerverwaltung nicht prüfen (nur im eigenen Netz)")
     p.add_argument("--logger", default=os.getenv("LABELWERK_LOGGER", ""),
-                   help="Adresse des Makerspace-Loggers, z. B. https://raspi500.local:18080 (oder LABELWERK_LOGGER)")
+                   help="Adresse des Makerspace-Loggers, z. B. https://mein-server.local:18080 (oder LABELWERK_LOGGER)")
     p.add_argument("--fichero", default=os.getenv("LABELWERK_FICHERO", ""),
                    help="Bluetooth-Adresse (klassisch) des Fichero D11s; leer = gekoppelten suchen, off = aus")
     p.add_argument("--fichero-queue", default=os.getenv("LABELWERK_FICHERO_QUEUE", "D11s_raw"),
