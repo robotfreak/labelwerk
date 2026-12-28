@@ -46,16 +46,17 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 - Labelwerk übernimmt Felder aus Link-Parametern, z. B.
   `/?tpl=box&id=EUR014&dbid=42&title=…&items=…&loc=…&size=50x30`. Die Lagerverwaltung erzeugt
   solche Links unter `/labelwerk/<id>`.
-- Mit `--inventory https://raspi500.local:5000` holt der Druckserver `/api/locations`.
-  Der Raspi hat ein selbst signiertes Zertifikat: `--inventory-cert cert.pem` oder
-  `--inventory-insecure`.
+- Mit `--inventory https://raspi500.local:15000 --ca ca.crt` holt der Druckserver `/api/locations`.
+  `ca.crt` ist das CA-Zertifikat des Caddy auf dem Raspi (`http://raspi500.local/ca.crt`, siehe
+  `https/` in `robotfreak/makerspace-verwaltung`) und gilt auch für den Logger. Direkt auf Port 5000
+  hat die App ein selbst signiertes Zertifikat: `--inventory-cert cert.pem` oder `--inventory-insecure`.
 - Ändert sich das JSON von `/api/locations` (Felder `id`, `name`, `description`, `full_path`,
   `parent_path`, `item_count`, `items`), muss `locToData()` in `index.html` mitziehen.
 
 ## Kopplung mit dem Makerspace-Logger
 
 `robotfreak/makerspace-logger` (lokal `~/work/makerspace-logger`), läuft unter
-`http://raspi500.local:8080`, verwaltet u. a. Filamentspulen mit NFC-Tags.
+`https://raspi500.local:18080` (intern `http://…:8080`), verwaltet u. a. Filamentspulen mit NFC-Tags.
 
 - Der Druckserver holt mit `--logger URL` die Spulen von `/api/v1/filaments`
   (Felder `id`, `tag_uid`, `brand`, `material`, `color_name`, `color_hex`, `nozzle_temp_c`,

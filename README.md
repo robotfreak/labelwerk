@@ -94,11 +94,14 @@ Protokoll: [0xMH/fichero-printer](https://github.com/0xMH/fichero-printer).
   durchsuchbare Liste zum Übernehmen, Drucken oder als ZIP.
 
   ```bash
-  python3 print_server.py --inventory https://raspi500.local:5000 --inventory-insecure
+  curl -o ca.crt http://raspi500.local/ca.crt     # einmalig: CA-Zertifikat des Raspi holen
+  python3 print_server.py --inventory https://raspi500.local:15000 --ca ca.crt
   ```
 
-  Statt `--inventory-insecure` kann mit `--inventory-cert cert.pem` dem Zertifikat des Raspi
-  vertraut werden. Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_INVENTORY_CERT`.
+  Alternativ über `LABELWERK_INVENTORY` und `LABELWERK_CA`. Den HTTPS-Zugang auf dem Raspi richtet
+  `https/` in [makerspace-verwaltung](https://github.com/robotfreak/makerspace-verwaltung) ein.
+  Ohne ihn geht weiterhin `https://raspi500.local:5000` direkt, mit `--inventory-cert cert.pem`
+  oder `--inventory-insecure`.
 
 Der QR-Code enthält standardmäßig `inv_loc:{dbid}`, das Format, das der Scanner der
 Lagerverwaltung erkennt.
@@ -112,8 +115,8 @@ Lagerverwaltung erkennt.
   oder als ZIP.
 
   ```bash
-  python3 print_server.py --logger http://raspi500.local:8080 \
-      --inventory https://raspi500.local:5000 --inventory-insecure
+  python3 print_server.py --logger https://raspi500.local:18080 \
+      --inventory https://raspi500.local:15000 --ca ca.crt
   ```
 
 Der optionale QR-Code auf Filament-Labels enthält standardmäßig `filament:{fid}`
