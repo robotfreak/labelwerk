@@ -69,6 +69,13 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 - QR-Vorgabe für Spulen: `filament:{fid}` (`{tag}` = NFC-Tag). Wird noch von nichts gelesen.
 - Beide Listen (Lagerorte, Spulen) laufen über `makeSourceList()` in `index.html`.
 
+## Auf einem Server
+
+`webdienste.sh` in `robotfreak/makerspace-verwaltung` richtet den Druckserver als Dienst `labelwerk` auf Port 8766 ein
+(8765 belegt dort OpenSCAD). Von außen geht es über Caddy auf Port 18766 mit Login. Caddy setzt `Host: localhost` und
+entfernt `Origin`; der eigene Header `X-Labelwerk` bleibt der Schutz gegen fremde Webseiten. Deshalb nie CORS-Preflights
+(`OPTIONS`) erlauben.
+
 ## Prüfen
 
 ```bash

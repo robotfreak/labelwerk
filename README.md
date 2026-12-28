@@ -52,6 +52,11 @@ PM-241-BT im Bitmap 0 als Schwarz erwartet; für Drucker mit 1 = Schwarz),
 Der Helfer lauscht nur auf 127.0.0.1 und nimmt Druckaufträge nur von localhost-Seiten mit eigenem
 Header an, damit fremde Webseiten nicht drucken können.
 
+**Von anderen Geräten aus** geht es über einen Proxy mit HTTPS und Login, der an 127.0.0.1 weiterreicht und dabei den
+Header `Host: localhost` setzt und `Origin` entfernt. Fertig eingerichtet ist das in
+[makerspace-verwaltung](https://github.com/robotfreak/makerspace-verwaltung) mit `./webdienste.sh install labelwerk`. Gedruckt
+wird dann auf dem Drucker, der am Server hängt oder mit ihm gekoppelt ist.
+
 ## Fichero D11s über Bluetooth
 
 Der Druckhelfer druckt auch auf einen Fichero-Etikettendrucker (baugleich AiYin D11s, App „Labelife“
