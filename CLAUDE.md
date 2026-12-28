@@ -39,6 +39,8 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 
 ## Kopplung mit der Lagerverwaltung
 
+- `mein-server.local` steht hier und in der README für den Rechner, auf dem die Dienste laufen
+  (aktuelle Installation: `raspi500.local`). Keine echten Hostnamen in Code und README.
 - QR-Code für Lagerorte: `inv_loc:{dbid}` (`{dbid}` = `locations.id`). Der Scanner der
   Lagerverwaltung erkennt nur `inv_loc:` und `loc:`, nicht `loc_id:`.
 - Bezeichnung (`id`, z. B. `EUR014`, `SAM003`) und Datenbank-ID (`dbid`) sind verschiedene Werte.
@@ -46,17 +48,17 @@ und wird nicht automatisch aktualisiert. Quelle ist `index.html` hier im Repo.
 - Labelwerk übernimmt Felder aus Link-Parametern, z. B.
   `/?tpl=box&id=EUR014&dbid=42&title=…&items=…&loc=…&size=50x30`. Die Lagerverwaltung erzeugt
   solche Links unter `/labelwerk/<id>`.
-- Mit `--inventory https://raspi500.local:15000 --ca ca.crt` holt der Druckserver `/api/locations`.
-  `ca.crt` ist das CA-Zertifikat des Caddy auf dem Raspi (`http://raspi500.local/ca.crt`, siehe
+- Mit `--inventory https://mein-server.local:15000 --ca ca.crt` holt der Druckserver `/api/locations`.
+  `ca.crt` ist das CA-Zertifikat des Caddy auf dem Server (`http://mein-server.local/ca.crt`, siehe
   `https/` in `robotfreak/makerspace-verwaltung`) und gilt auch für den Logger. Port 5000 der App
-  ist nur auf dem Raspi selbst erreichbar, ohne HTTPS.
+  ist nur auf dem Server selbst erreichbar, ohne HTTPS.
 - Ändert sich das JSON von `/api/locations` (Felder `id`, `name`, `description`, `full_path`,
   `parent_path`, `item_count`, `items`), muss `locToData()` in `index.html` mitziehen.
 
 ## Kopplung mit dem Makerspace-Logger
 
 `robotfreak/makerspace-logger` (lokal `~/work/makerspace-logger`), läuft unter
-`https://raspi500.local:18080` (intern `http://…:8080`), verwaltet u. a. Filamentspulen mit NFC-Tags.
+`https://mein-server.local:18080` (intern `http://…:8080`), verwaltet u. a. Filamentspulen mit NFC-Tags.
 
 - Der Druckserver holt mit `--logger URL` die Spulen von `/api/v1/filaments`
   (Felder `id`, `tag_uid`, `brand`, `material`, `color_name`, `color_hex`, `nozzle_temp_c`,
