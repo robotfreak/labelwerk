@@ -1608,7 +1608,8 @@ const PR_KEY = "labelwerk.print.v1";
 const prOpt = { printer: "", copies: 1, density: 8 };
 try { Object.assign(prOpt, JSON.parse(localStorage.getItem(PR_KEY) || "{}")); } catch (e) {}
 function persistPr() { try { localStorage.setItem(PR_KEY, JSON.stringify(prOpt)); } catch (e) {} }
-const helperHost = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// Der Druckserver liefert die Seite selbst aus, lokal oder hinter einem Proxy. Ohne ihn schlägt /api/status einfach fehl.
+const helperHost = /^https?:$/.test(location.protocol);
 let printerReady = false;
 let prNames = {}, prFichero = {};
 function setPStatus(t, kind) { const el = $("printStatus"); el.textContent = t; el.className = "pstatus" + (kind ? " " + kind : ""); }
